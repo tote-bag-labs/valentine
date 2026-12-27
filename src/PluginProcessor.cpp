@@ -249,7 +249,8 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     currentMakeup = makeupValue;
 
     ffCompressor->setSampleRate (sampleRate * oversampleMultiplier);
-    ffCompressor->reset (maximumChunkLength * oversampleMultiplier);
+    ffCompressor->setMaximumSamplesPerBlock (maximumChunkLength * oversampleMultiplier);
+    ffCompressor->reset();
     ffCompressor->setOversampleMultiplier (oversampleMultiplier);
 
     oversampler->reset();

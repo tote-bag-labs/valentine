@@ -54,10 +54,13 @@ void Compressor::setThreshold (float inThreshold)
     threshold.setTargetValue (inThreshold);
 }
 
-void Compressor::reset (int samplesPerBlock)
+void Compressor::setMaximumSamplesPerBlock (int maximumSamplesPerBlock)
 {
-    analysisSignal.setSize (1, samplesPerBlock, false, false, true);
-    analysisSignal.clear();
+    analysisSignal.setSize (1, maximumSamplesPerBlock, false, false, true);
+}
+
+void Compressor::reset()
+{
     levelDetector.reset();
 }
 

@@ -19,7 +19,9 @@ class Compressor
 public:
     Compressor (bool autoRelease);
 
-    void reset (int numSamplesPerBlock);
+    void setMaximumSamplesPerBlock (int maximumSamplesPerBlock);
+
+    void reset();
 
     void setSampleRate (double inSampleRate);
 
