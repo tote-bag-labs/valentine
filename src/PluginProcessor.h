@@ -119,8 +119,14 @@ private:
      */
     void updateParameters();
 
+    /** Fades between the processed and the dry signal when bypass changes. */
+    void processWithBypass (juce::AudioBuffer<float>& buffer, bool shouldBeBypassed);
+
     /** Processes at most as many samples as processBuffer holds. */
-    void processChunk (juce::AudioBuffer<float>& buffer, bool isBypassed);
+    void processChunk (juce::AudioBuffer<float>& buffer);
+
+    void setBypassed (bool shouldBeBypassed);
+    bool isFullyBypassed() const;
 
     ToteBagPresetManager presetManager;
 
@@ -167,6 +173,8 @@ private:
 
     using SmoothedFloat = juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>;
     SmoothedFloat dryWet;
+    SmoothedFloat activeAmount {1.0f};
+    bool isBypassed {false};
     std::array<SmoothedFloat, 2> processedDelayTime;
 
     FFAU::LevelMeterSource inputMeterSource;

@@ -69,7 +69,7 @@ TEST_CASE ("Moving Ratio does not click", "[processor]")
     REQUIRE (largestRatioStep < largestInaudibleStep);
 }
 
-TEST_CASE ("Switching Saturate or Bypass does not click", "[processor][!shouldfail]")
+TEST_CASE ("Switching Saturate or Bypass does not click", "[processor]")
 {
     constexpr auto inputLevel = 0.5f;
     const auto parameter = GENERATE (VParameter::saturateEnable, VParameter::bypass);
@@ -88,7 +88,7 @@ TEST_CASE ("Switching Saturate or Bypass does not click", "[processor][!shouldfa
     REQUIRE (largestSwitchStep < largestInaudibleStep);
 }
 
-TEST_CASE ("Bypassing in the host does not click", "[processor][!shouldfail]")
+TEST_CASE ("Bypassing in the host does not click", "[processor]")
 {
     constexpr auto inputLevel = 0.5f;
 

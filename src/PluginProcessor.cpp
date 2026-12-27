@@ -22,6 +22,7 @@ inline constexpr int kOversampleFactor = 2;
 inline constexpr float kDownSampleRate = 27500.0f;
 inline constexpr float kRmsTime = 50.0f;
 inline constexpr double kDryWetRampLength = .10;
+inline constexpr double kBypassRampLength = .01;
 
 /** 120 dB above full scale, which no real signal reaches. With every gain at its maximum,
  *  the squares of the values that follow from it still fit into a float.
@@ -262,6 +263,9 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 
     dryWet.reset (sampleRate, detail::kDryWetRampLength);
 
+    setBypassed (isParameterOn (VParameter::bypass));
+    activeAmount.reset (sampleRate, detail::kBypassRampLength);
+
     const auto rmsWindow =
         juce::roundToInt (detail::kRmsTime * 0.001f * sampleRate / maximumChunkLength);
     inputMeterSource.resize (getTotalNumInputChannels(), rmsWindow);
@@ -317,6 +321,12 @@ bool ValentineAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts
 void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                             juce::MidiBuffer&)
 {
+    processWithBypass (buffer, isParameterOn (VParameter::bypass));
+}
+
+void ValentineAudioProcessor::processWithBypass (juce::AudioBuffer<float>& buffer,
+                                                 bool shouldBeBypassed)
+{
     juce::ScopedNoDenormals noDenormals;
 
     const auto numSamples = buffer.getNumSamples();
@@ -329,8 +339,8 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     updateParameters();
     updateLatencyCompensation (false);
+    setBypassed (shouldBeBypassed);
 
-    const auto isBypassed = isParameterOn (VParameter::bypass);
     if (!isBypassed)
     {
         inputMeterSource.measureBlock (buffer);
@@ -348,7 +358,7 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                         buffer.getNumChannels(),
                                         chunkStart,
                                         chunkLength);
-        processChunk (chunk, isBypassed);
+        processChunk (chunk);
     }
 
     if (!isBypassed)
@@ -357,8 +367,7 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     }
 }
 
-void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer,
-                                            bool isBypassed)
+void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
 {
     auto totalNumInputChannels = getTotalNumInputChannels();
     auto totalNumOutputChannels = getTotalNumOutputChannels();
@@ -380,7 +389,7 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer,
 
     prepareInputBuffer (buffer, totalNumInputChannels, totalNumOutputChannels);
 
-    if (isBypassed)
+    if (isFullyBypassed())
     {
         return;
     }
@@ -445,7 +454,7 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer,
     // Get and apply mix
     for (int j = 0; j < currentSamplesPerBlock; ++j)
     {
-        const auto currentMix = dryWet.getNextValue();
+        const auto currentMix = dryWet.getNextValue() * activeAmount.getNextValue();
 
         for (int i = 0; i < totalNumOutputChannels; ++i)
         {
@@ -462,12 +471,18 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer,
 void ValentineAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer,
                                                     juce::MidiBuffer&)
 {
-    juce::ScopedNoDenormals noDenormals;
+    processWithBypass (buffer, true);
+}
 
-    auto totalNumInputChannels = getTotalNumInputChannels();
-    auto totalNumOutputChannels = getTotalNumOutputChannels();
+void ValentineAudioProcessor::setBypassed (bool shouldBeBypassed)
+{
+    isBypassed = shouldBeBypassed;
+    activeAmount.setTargetValue (isBypassed ? 0.0f : 1.0f);
+}
 
-    prepareInputBuffer (buffer, totalNumInputChannels, totalNumOutputChannels);
+bool ValentineAudioProcessor::isFullyBypassed() const
+{
+    return isBypassed && !activeAmount.isSmoothing();
 }
 
 void ValentineAudioProcessor::prepareInputBuffer (juce::AudioBuffer<float>& buffer,
