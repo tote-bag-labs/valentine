@@ -81,7 +81,7 @@ TEST_CASE ("Playback starts at the set gains", "[processor]")
     REQUIRE (signal.getMagnitude (0, signal.getNumSamples()) < inputLevel / 2.0f);
 }
 
-TEST_CASE ("Moving Saturate ramps over five milliseconds", "[processor][!shouldfail]")
+TEST_CASE ("Moving Saturate ramps over five milliseconds", "[processor]")
 {
     constexpr auto inputLevel = 0.05f;
     constexpr auto smallestUnfinishedDifference = 0.003f;

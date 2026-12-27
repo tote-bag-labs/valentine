@@ -230,8 +230,8 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     oversampler->reset();
     oversampler->initProcessing (static_cast<size_t> (maximumChunkLength));
 
-    saturator->reset (sampleRate);
-    boundedSaturator->reset (sampleRate);
+    saturator->reset (sampleRate * oversampleMultiplier);
+    boundedSaturator->reset (sampleRate * oversampleMultiplier);
     simpleZOH->setParams (static_cast<float> (sampleRate / detail::kDownSampleRate));
 
     updateLatencyCompensation (true);
