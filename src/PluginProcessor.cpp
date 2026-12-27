@@ -589,6 +589,19 @@ void ValentineAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     copyXmlToBinary (*xml, destData);
 }
 
+static void removeNonFiniteValues (juce::ValueTree& state)
+{
+    const juce::Identifier valueID ("value");
+
+    for (auto parameter : state)
+    {
+        if (!std::isfinite (static_cast<float> (parameter[valueID])))
+        {
+            parameter.removeProperty (valueID, nullptr);
+        }
+    }
+}
+
 void ValentineAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     // You should use this method to restore your parameters from this memory block,
@@ -608,6 +621,8 @@ void ValentineAudioProcessor::setStateInformation (const void* data, int sizeInB
                     newTree.getPropertyAsValue ("PresetName", nullptr).toString());
                 newTree.removeProperty (presetID, nullptr);
             }
+
+            removeNonFiniteValues (newTree);
 
             presetIsLoading = true;
             treeState.replaceState (newTree);

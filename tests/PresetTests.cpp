@@ -312,7 +312,7 @@ TEST_CASE_METHOD (PresetFixture, "Restoring a session restores Bypass", "[preset
 
 TEST_CASE_METHOD (PresetFixture,
                   "Restoring a non-finite value gives the parameter's default",
-                  "[presets][!shouldfail]")
+                  "[presets]")
 {
     constexpr auto currentRatio = 10.0f;
     const auto defaultRatio =
