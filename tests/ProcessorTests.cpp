@@ -161,6 +161,32 @@ TEST_CASE ("Playback starts at the set gains", "[processor]")
     REQUIRE (signal.getMagnitude (0, signal.getNumSamples()) < inputLevel / 2.0f);
 }
 
+TEST_CASE ("A mono instance compresses as much as a stereo instance",
+           "[processor][!shouldfail]")
+{
+    constexpr auto inputLevel = 0.5f;
+
+    const auto render = [] (const juce::AudioChannelSet& channels) {
+        ValentineAudioProcessor processor;
+        REQUIRE (processor.setBusesLayout ({{channels}, {channels}}));
+        prepareProcessor (processor);
+
+        auto signal = makeConstantSignal (inputLevel, 0.1);
+        signal.setSize (channels.size(), signal.getNumSamples(), true);
+        processInBlocks (processor, signal);
+
+        return signal;
+    };
+    const auto monoSignal = render (juce::AudioChannelSet::mono());
+    auto stereoSignal = render (juce::AudioChannelSet::stereo());
+
+    const juce::AudioBuffer<float> leftChannel (stereoSignal.getArrayOfWritePointers(),
+                                                1,
+                                                stereoSignal.getNumSamples());
+
+    REQUIRE (monoSignal == leftChannel);
+}
+
 TEST_CASE ("Moving Saturate ramps over five milliseconds", "[processor]")
 {
     constexpr auto inputLevel = 0.05f;
