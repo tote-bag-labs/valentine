@@ -54,7 +54,7 @@ Building Valentine
 Xcode
 -----
 
-Currently, `Xcode 14.2` is supported for building Valentine.
+Use a recent version of Xcode. CI builds Valentine with the default Xcode on GitHub's `macos-15` runner.
 
 Here's how to create an Xcode project for building the plugin.
 
