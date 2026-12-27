@@ -38,7 +38,13 @@ PresetPanel::PresetPanel (ToteBagPresetManager& pManager,
     , presetManager (pManager)
     , minfoButtonCallback (infoButtonCallback)
 {
-    presetManager.setPresetSavedCallback ([this]() { updatePresetDisplay(); });
+    presetManager.setPresetSavedCallback (
+        [panel = juce::Component::SafePointer<PresetPanel> (this)]() {
+            if (panel != nullptr)
+            {
+                panel->updatePresetDisplay();
+            }
+        });
 
     mInfoButton.onClick = [this]() { minfoButtonCallback(); };
 

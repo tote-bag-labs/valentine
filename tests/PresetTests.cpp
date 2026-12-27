@@ -23,3 +23,16 @@ TEST_CASE_METHOD (PresetFixture,
     REQUIRE_THAT (getParameter (VParameter::dryWet), WithinRel (savedMix));
     REQUIRE (getCurrentPresetName() == "Vox");
 }
+
+TEST_CASE_METHOD (PresetFixture,
+                  "A preset can be saved after its editor closes",
+                  "[presets]")
+{
+    const auto presetFile = presetDirectory.getFile ("Vox.tbp");
+    std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+    editor.reset();
+
+    presetManager.savePreset (presetFile);
+
+    REQUIRE (presetFile.existsAsFile());
+}
