@@ -107,8 +107,6 @@ ValentineAudioProcessor::ValentineAudioProcessor()
                           )
     , treeState (*this, nullptr, "PARAMETER", createParameterLayout())
     , presetManager (this, tote_bag::valentine::parameterID (VParameter::bypass))
-    , processedDelayLine (32)
-    , cleanDelayLine (32)
 #endif
 {
     initializeDSP();
@@ -700,7 +698,14 @@ void ValentineAudioProcessor::updateLatencyCompensation (bool init)
                                           static_cast<juce::uint32> (getBlockSize()),
                                           static_cast<juce::uint32> (numOutputChannels)};
 
+        // The ramp of processedDelayTime can overshoot by a rounding error
+        const auto maximumProcessBufferDelay =
+            (cleanBufferDelay - overSamplingLatency) * oversamplingFactor;
+        processedDelayLine.setMaximumDelayInSamples (
+            static_cast<int> (maximumProcessBufferDelay) + 1);
         processedDelayLine.prepare (delaySpec);
+
+        cleanDelayLine.setMaximumDelayInSamples (cleanBufferDelay);
         cleanDelayLine.prepare (delaySpec);
     }
 
