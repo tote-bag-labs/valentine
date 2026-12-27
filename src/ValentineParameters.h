@@ -241,19 +241,4 @@ static constexpr std::array<float, numParams> FFCompParamCenter = {
     0.5f,
 };
 
-static constexpr std::array<int, numParams> VParamPrecision = {
-    2,
-    0,
-    2,
-    2,
-    0,
-    2,
-    2,
-    2,
-    2,
-    0,
-    0,
-    0,
-};
-
 //==================================================================================
