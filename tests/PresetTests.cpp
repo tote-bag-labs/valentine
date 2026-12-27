@@ -255,3 +255,19 @@ TEST_CASE_METHOD (PresetFixture,
         REQUIRE (getCurrentPresetName() == presetManager.getPresetName (2).toStdString());
     }
 }
+
+TEST_CASE_METHOD (PresetFixture,
+                  "The preset list is in natural order",
+                  "[presets][!shouldfail]")
+{
+    const std::vector<std::string> sortedNames {"Bass", "Lead", "vox 2", "Vox 10"};
+    savePresets ({"Vox 10.tbp", "Lead.tbp", "vox 2.tbp", "Bass.tbp"});
+
+    std::vector<std::string> presetNames;
+    for (int index = 0; index < presetManager.getNumberOfPresets(); ++index)
+    {
+        presetNames.push_back (presetManager.getPresetName (index).toStdString());
+    }
+
+    REQUIRE (presetNames == sortedNames);
+}
