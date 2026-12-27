@@ -7,6 +7,7 @@ using Catch::Matchers::WithinRel;
 
 constexpr auto savedMix = 25.0f;
 constexpr auto changedMix = 75.0f;
+constexpr auto* corruptContent = "not a preset";
 
 TEST_CASE_METHOD (PresetFixture,
                   "Loading a saved preset restores its parameters",
@@ -124,4 +125,33 @@ TEST_CASE_METHOD (PresetFixture, "A loaded preset is named after its file", "[pr
     presetManager.loadPreset (copiedPreset);
 
     REQUIRE (getCurrentPresetName() == "Lead");
+}
+
+TEST_CASE_METHOD (PresetFixture,
+                  "Loading a file that is not a preset changes nothing",
+                  "[presets][!shouldfail]")
+{
+    constexpr auto currentMix = 25.0f;
+    const auto foreignFile = presetDirectory.getFile ("Foreign.tbp");
+    presetManager.savePreset (presetDirectory.getFile ("Vox.tbp"));
+    setParameter (processor, VParameter::dryWet, currentMix);
+
+    SECTION ("a corrupt file")
+    {
+        REQUIRE (foreignFile.replaceWithText (corruptContent));
+    }
+
+    SECTION ("a preset of another plugin")
+    {
+        juce::MemoryBlock foreignState;
+        juce::AudioProcessor::copyXmlToBinary (juce::XmlElement ("OtherPlugin"),
+                                               foreignState);
+        REQUIRE (
+            foreignFile.replaceWithData (foreignState.getData(), foreignState.getSize()));
+    }
+
+    presetManager.loadPreset (foreignFile);
+
+    CHECK (getCurrentPresetName() == "Vox");
+    CHECK_THAT (getParameter (VParameter::dryWet), WithinRel (currentMix));
 }
