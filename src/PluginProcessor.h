@@ -174,6 +174,12 @@ private:
     SmoothedFloat dryWet;
     SmoothedFloat activeAmount {1.0f};
     bool isBypassed {false};
+
+    /** After bypass, the processed signal is silent for as long as the latency. The fade
+     *  out of bypass starts when it is back.
+     */
+    int samplesUntilProcessedSignal {0};
+
     std::array<SmoothedFloat, 2> processedDelayTime;
 
     FFAU::LevelMeterSource inputMeterSource;

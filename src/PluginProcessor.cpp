@@ -459,7 +459,15 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
     // Get and apply mix
     for (int j = 0; j < currentSamplesPerBlock; ++j)
     {
-        const auto currentMix = dryWet.getNextValue() * activeAmount.getNextValue();
+        const auto isProcessedSignalSilent = samplesUntilProcessedSignal > 0;
+        if (isProcessedSignalSilent)
+        {
+            --samplesUntilProcessedSignal;
+        }
+
+        const auto currentActiveAmount =
+            isProcessedSignalSilent ? 0.0f : activeAmount.getNextValue();
+        const auto currentMix = dryWet.getNextValue() * currentActiveAmount;
 
         for (int i = 0; i < totalNumOutputChannels; ++i)
         {
@@ -484,6 +492,7 @@ void ValentineAudioProcessor::setBypassed (bool shouldBeBypassed)
     if (isFullyBypassed() && !shouldBeBypassed)
     {
         resetProcessedSignal();
+        samplesUntilProcessedSignal = cleanBufferDelay;
     }
 
     isBypassed = shouldBeBypassed;
