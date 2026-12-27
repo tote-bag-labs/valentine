@@ -37,6 +37,8 @@ public:
 
     void setPresetDirectory (const juce::File& newPresetDirectory);
 
+    void updatePresetList();
+
     /** Returns the number of presets loaded to the local presets array */
     const int getNumberOfPresets();
 
@@ -78,9 +80,6 @@ private:
 
     /** Resets the processor to its default state, creating an "Untitled" preset */
     void createDefaultPreset();
-
-    /** Iterates over the preset directory and adds the files to localPresets  */
-    void updatePresetList();
 
     juce::File presetDirectory;
     juce::String currentPresetName {"Untitled"};

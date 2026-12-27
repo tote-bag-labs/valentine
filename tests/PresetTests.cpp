@@ -272,7 +272,7 @@ TEST_CASE_METHOD (PresetFixture, "The preset list is in natural order", "[preset
 
 TEST_CASE_METHOD (PresetFixture,
                   "Next finds a preset added from outside the plugin",
-                  "[presets][!shouldfail]")
+                  "[presets]")
 {
     const auto savedPreset = presetDirectory.getFile ("Bass.tbp");
     presetManager.savePreset (savedPreset);

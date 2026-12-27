@@ -186,12 +186,16 @@ bool ToteBagPresetManager::loadPreset (int index)
 
 void ToteBagPresetManager::loadNextPreset()
 {
+    updatePresetList();
+
     const auto currentPresetIndex = presetList.indexOf (currentPresetName);
     loadClosestPreset (currentPresetIndex, 1);
 }
 
 void ToteBagPresetManager::loadPreviousPreset()
 {
+    updatePresetList();
+
     const auto currentPresetIndex = presetList.indexOf (currentPresetName);
     const auto startIndex = juce::jmax (0, currentPresetIndex);
     loadClosestPreset (startIndex, -1);
