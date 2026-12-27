@@ -144,8 +144,6 @@ set(SourceFiles
     libs/tote_bag/juce_gui/managers/ToteBagPresetManager.h
     libs/tote_bag/juce_gui/managers/ToteBagPresetManager.cpp
 
-    libs/tote_bag/juce_gui/utilities/GraphicsUtilities.h
-    libs/tote_bag/juce_gui/utilities/GraphicsUtilities.cpp
     libs/tote_bag/juce_gui/utilities/tbl_font.h
     libs/tote_bag/juce_gui/utilities/tbl_font.cpp
 

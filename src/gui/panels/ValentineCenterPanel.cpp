@@ -6,7 +6,6 @@
 
 #include "ValentineParameters.h"
 #include "tote_bag/juce_gui/lookandfeel/LookAndFeelConstants.h"
-#include "tote_bag/juce_gui/utilities/GraphicsUtilities.h"
 
 namespace tote_bag
 {
