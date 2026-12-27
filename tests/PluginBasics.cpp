@@ -1,21 +1,29 @@
-#include <PluginProcessor.h>
+#include "ProcessorTestHelpers.h"
+
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/matchers/catch_matchers_string.hpp>
 
-TEST_CASE ("one is equal to one", "[dummy]")
+#include <cmath>
+
+TEST_CASE ("Processing audio gives finite, audible output", "[processor]")
 {
-    REQUIRE (1 == 1);
+    constexpr auto inputLevel = 0.25f;
+
+    auto buffer = makeConstantSignal (inputLevel, 0.01);
+    const auto numSamples = buffer.getNumSamples();
+
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor, testSampleRate, numSamples);
+
+    juce::MidiBuffer midiMessages;
+    processor.processBlock (buffer, midiMessages);
+
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+    {
+        for (int sampleIndex = 0; sampleIndex < numSamples; ++sampleIndex)
+        {
+            REQUIRE (std::isfinite (buffer.getSample (channel, sampleIndex)));
+        }
+    }
+
+    REQUIRE (buffer.getMagnitude (0, numSamples) > 0.0f);
 }
-
-// https://github.com/McMartin/FRUT/issues/490#issuecomment-663544272
-
-/**
-    Punting on tests for now. There are several issues that are making this break.
-    1. Memory leaks. Wierd.
- */
-//ValentineAudioProcessor testPlugin;
-//TEST_CASE("Plugin instance name", "[name]")
-//{
-//  CHECK_THAT(testPlugin.getName().toStdString(),
-//             Catch::Matchers::Equals("Valentine"));
-//}

@@ -277,7 +277,7 @@ target_include_directories(Tests
                           "${CMAKE_CURRENT_SOURCE_DIR}/src"
                           "${CMAKE_CURRENT_SOURCE_DIR}/libs")
 
-target_link_libraries(Tests PRIVATE Catch2::Catch2WithMain "${PROJECT_NAME}")
+target_link_libraries(Tests PRIVATE Catch2::Catch2 "${PROJECT_NAME}")
 
 # We can't link again to the shared juce target without ODR violations
 # However, we can steal its include dirs and compile definitions to use in tests!
