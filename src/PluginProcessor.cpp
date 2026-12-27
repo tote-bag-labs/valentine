@@ -559,7 +559,9 @@ void ValentineAudioProcessor::updateParameters()
     ffCompressor->setAttack (getParameterValue (VParameter::attack));
     ffCompressor->setRelease (getParameterValue (VParameter::release));
 
-    const auto ratioValue = getParameterValue (VParameter::ratio);
+    const auto ratioParameterValue = getParameterValue (VParameter::ratio);
+    const auto ratioValue =
+        ratioParameterValue >= kRatioParameterMax ? kRatioMax : ratioParameterValue;
     ffCompressor->setRatio (ratioValue);
 
     const auto kneeValue = tote_bag::math::piecewiseRemap (kRatioControlPoints,

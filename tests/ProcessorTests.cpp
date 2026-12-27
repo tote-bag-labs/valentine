@@ -77,7 +77,7 @@ TEST_CASE ("Moving Ratio does not click", "[processor]")
     REQUIRE (largestRatioStep < largestInaudibleStep);
 }
 
-TEST_CASE ("Ratio at infinity holds the output level", "[processor][!shouldfail]")
+TEST_CASE ("Ratio at infinity holds the output level", "[processor]")
 {
     constexpr auto inputLevel = 1.0f;
     constexpr auto louderInputLevel = 4.0f;
