@@ -43,6 +43,40 @@ bool replaceFileContent (const juce::File& file, const juce::MemoryBlock& conten
            && temporaryFile.overwriteTargetFileWithTemporary();
 }
 
+std::unique_ptr<juce::XmlElement> parseState (const juce::MemoryBlock& state)
+{
+    return juce::AudioProcessor::getXmlFromBinary (state.getData(),
+                                                   static_cast<int> (state.getSize()));
+}
+
+std::unique_ptr<juce::XmlElement> readPreset (const juce::File& file)
+{
+    juce::FileInputStream stream (file);
+
+    if (!stream.openedOk())
+    {
+        return nullptr;
+    }
+
+    juce::MemoryBlock content;
+    stream.readIntoMemoryBlock (content);
+    return parseState (content);
+}
+
+std::unique_ptr<juce::XmlElement> getProcessorState (juce::AudioProcessor& processor)
+{
+    juce::MemoryBlock state;
+    processor.getStateInformation (state);
+    return parseState (state);
+}
+
+void setProcessorState (juce::AudioProcessor& processor, const juce::XmlElement& newState)
+{
+    juce::MemoryBlock state;
+    juce::AudioProcessor::copyXmlToBinary (newState, state);
+    processor.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+}
+
 juce::File withPresetExtension (const juce::File& file)
 {
     const juce::String extension (static_cast<std::string> (presetFileExtension));
@@ -125,18 +159,21 @@ void ToteBagPresetManager::loadPresetFromFile()
     }
 }
 
-void ToteBagPresetManager::loadPreset (juce::File presetToLoad)
+bool ToteBagPresetManager::loadPreset (juce::File presetToLoad)
 {
-    // if preset successfully loads, save its name and index
-    juce::MemoryBlock presetBinary;
-    if (presetToLoad.loadFileAsData (presetBinary))
-    {
-        processor->setStateInformation (presetBinary.getData(),
-                                        static_cast<int> (presetBinary.getSize()));
+    const auto preset = readPreset (presetToLoad);
+    const auto currentState = getProcessorState (*processor);
 
-        // The state contains the name the preset was first saved under.
-        setLastChosenPresetName (presetToLoad.getFileNameWithoutExtension());
+    if (preset == nullptr || !preset->hasTagName (currentState->getTagName()))
+    {
+        return false;
     }
+
+    setProcessorState (*processor, *preset);
+
+    // The state contains the name the preset was first saved under.
+    setLastChosenPresetName (presetToLoad.getFileNameWithoutExtension());
+    return true;
 }
 
 void ToteBagPresetManager::loadPreset (int index)

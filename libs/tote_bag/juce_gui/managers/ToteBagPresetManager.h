@@ -50,7 +50,8 @@ public:
         makes the save replace an existing preset. */
     void savePreset (juce::File chosenFile);
 
-    void loadPreset (juce::File presetToLoad);
+    /** Returns false and changes nothing if the file is not a preset of this plugin */
+    bool loadPreset (juce::File presetToLoad);
 
     void loadPreset (int presetIndex);
 

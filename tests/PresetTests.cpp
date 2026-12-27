@@ -129,7 +129,7 @@ TEST_CASE_METHOD (PresetFixture, "A loaded preset is named after its file", "[pr
 
 TEST_CASE_METHOD (PresetFixture,
                   "Loading a file that is not a preset changes nothing",
-                  "[presets][!shouldfail]")
+                  "[presets]")
 {
     constexpr auto currentMix = 25.0f;
     const auto foreignFile = presetDirectory.getFile ("Foreign.tbp");
