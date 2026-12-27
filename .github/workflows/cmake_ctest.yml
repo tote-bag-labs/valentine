@@ -28,6 +28,8 @@ jobs:
   build_and_test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    env:
+      HAS_SIGNING: ${{ secrets.DEV_ID_APP_CERT != '' }}
     strategy:
       fail-fast: false # show all errors for each platform (vs. cancel jobs on error)
       matrix:
@@ -46,6 +48,12 @@ jobs:
             pluginval-strictness: 10
 
     steps:
+    - name: Require Signing Secrets for Releases (macOS)
+      if: ${{ matrix.name == 'macOS' && env.HAS_SIGNING != 'true' && startsWith(github.ref, 'refs/tags/v') }}
+      run: |
+        echo "::error::Signing secrets are missing. Refusing to build an unsigned release."
+        exit 1
+
     - name: Set up Clang
       if: ${{ matrix.name != 'macOS' }}
       uses: egor-tensin/setup-clang@v2
@@ -91,7 +99,7 @@ jobs:
         key: v2-${{ matrix.os }}-${{ matrix.type }}
 
     - name: Setup Keychain and Import Signing Certificates
-      if: ${{ matrix.name == 'macOS' }}
+      if: ${{ matrix.name == 'macOS' && env.HAS_SIGNING == 'true' }}
       shell: bash
       env:
         TEAM_ID: ${{ secrets.TEAM_ID }}
@@ -150,7 +158,7 @@ jobs:
 
     - name: Codesign (macOS)
       working-directory: ${{ env.BUILD_DIR }}
-      if: ${{ matrix.name == 'macOS' }}
+      if: ${{ matrix.name == 'macOS' && env.HAS_SIGNING == 'true' }}
       run: |
         # Each plugin must be code signed
         codesign --force -s "${{ secrets.DEVELOPER_ID_APPLICATION}}" -v ${{ env.VST3_PATH }} --deep --strict --options=runtime --timestamp
@@ -187,7 +195,7 @@ jobs:
         hdiutil convert /tmp/tmp.dmg -format UDZO -o "${{ runner.temp }}/${{ env.OUTPUT_FILENAME }}.dmg"
 
     - name: Notarize and Staple (macOS)
-      if: ${{ matrix.name == 'macOS' }}
+      if: ${{ matrix.name == 'macOS' && env.HAS_SIGNING == 'true' }}
       run: |
 
         codesign -s "${{ secrets.DEVELOPER_ID_APPLICATION}}" --timestamp -i com.ToteBagLabs.Valentine --force "${{ runner.temp }}/${{ env.OUTPUT_FILENAME }}.dmg"
@@ -195,7 +203,7 @@ jobs:
         xcrun stapler staple "${{ runner.temp }}/${{ env.OUTPUT_FILENAME }}.dmg"
 
     - name: Cleanup Keychain
-      if: ${{ matrix.name == 'macOS' }}
+      if: ${{ matrix.name == 'macOS' && env.HAS_SIGNING == 'true' }}
       shell: bash
       env:
         KEYCHAINPATH: ${{ runner.temp }}/app-signing.keychain-db
