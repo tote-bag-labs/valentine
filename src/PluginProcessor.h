@@ -185,8 +185,6 @@ private:
 
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    bool presetIsLoading = false;
-
     using Oversampling = juce::dsp::Oversampling<float>;
 
     // used to maintain state for ApplyGainRamp
