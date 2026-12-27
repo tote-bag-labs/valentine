@@ -5,8 +5,7 @@
 
 #include <cmath>
 
-TEST_CASE ("The first sample after a saturator reset does not spike",
-           "[saturation][!shouldfail]")
+TEST_CASE ("The first sample after a saturator reset does not spike", "[saturation]")
 {
     constexpr auto inputLevel = 0.1f;
 

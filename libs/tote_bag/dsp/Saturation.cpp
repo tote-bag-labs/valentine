@@ -33,8 +33,12 @@ void Saturation::reset (double sampleRate)
 
 void Saturation::clearBuffers()
 {
+    const auto antiderivativeAtZero = saturationType == Type::inverseHyperbolicSineInterp
+                                          ? invHypeSineAntiDeriv (0.0f)
+                                          : hyperTanFirstAntiDeriv (0.0f);
+
     xState.clear();
-    antiderivState.fill (0.0);
+    antiderivState.fill (antiderivativeAtZero);
 }
 
 inline float Saturation::calcGain (float inputSample, float sat)
