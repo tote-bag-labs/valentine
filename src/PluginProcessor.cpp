@@ -260,7 +260,11 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 
     updateLatencyCompensation (true);
 
+    const auto mixPercent =
+        treeState.getRawParameterValue (valentine::parameterID (VParameter::dryWet))
+            ->load();
     dryWet.reset (sampleRate, detail::kDryWetRampLength);
+    dryWet.setCurrentAndTargetValue (mixPercent * .01f);
 
     const auto rmsWindow =
         juce::roundToInt (detail::kRmsTime * 0.001f * sampleRate / samplesPerBlock);

@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-TEST_CASE ("Playback starts at the set Mix", "[processor][!shouldfail]")
+TEST_CASE ("Playback starts at the set Mix", "[processor]")
 {
     constexpr auto inputLevel = 0.25f;
     constexpr auto outputGainDecibels = -24.0f;
