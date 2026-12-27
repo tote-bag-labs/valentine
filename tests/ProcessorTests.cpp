@@ -167,7 +167,7 @@ TEST_CASE ("The output recovers from a bad input sample", "[processor]")
                   Catch::Matchers::WithinRel (undisturbedLevel, largestLevelError));
 }
 
-TEST_CASE ("A reset silences the audio that was playing", "[processor][!shouldfail]")
+TEST_CASE ("A reset silences the audio that was playing", "[processor]")
 {
     ValentineAudioProcessor processor;
     prepareProcessor (processor);

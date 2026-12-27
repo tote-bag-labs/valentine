@@ -250,10 +250,8 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 
     ffCompressor->setSampleRate (sampleRate * oversampleMultiplier);
     ffCompressor->setMaximumSamplesPerBlock (maximumChunkLength * oversampleMultiplier);
-    ffCompressor->reset();
     ffCompressor->setOversampleMultiplier (oversampleMultiplier);
 
-    oversampler->reset();
     oversampler->initProcessing (static_cast<size_t> (maximumChunkLength));
 
     saturator->reset (sampleRate * oversampleMultiplier);
@@ -272,6 +270,18 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     ffCompressor->setMeterSource (&grMeterSource);
 
     outputMeterSource.resize (getTotalNumOutputChannels(), rmsWindow);
+
+    reset();
+}
+
+void ValentineAudioProcessor::reset()
+{
+    oversampler->reset();
+    ffCompressor->reset();
+    saturator->clearBuffers();
+    boundedSaturator->clearBuffers();
+    processedDelayLine.reset();
+    cleanDelayLine.reset();
 }
 
 void ValentineAudioProcessor::releaseResources()
