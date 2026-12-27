@@ -431,23 +431,24 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
         boundedSaturator->processBlock (highSampleRateBlock);
     }
 
-    oversampler->processSamplesDown (processBlock);
-
-    // Delay processed signal to produce a integral delay amount
-    const auto blockLength = static_cast<int> (processBlock.getNumSamples());
+    // Delay processed signal to produce an integral delay amount. At the oversampled rate,
+    // the audible range is low enough for the interpolation to leave its level alone.
+    const auto blockLength = static_cast<int> (highSampleRateBlock.getNumSamples());
     for (int channel = 0; channel < totalNumOutputChannels; ++channel)
     {
         for (int sample = 0; sample < blockLength; ++sample)
         {
-            const auto x = processBlock.getSample (channel, sample);
+            const auto x = highSampleRateBlock.getSample (channel, sample);
             processedDelayLine.pushSample (channel, x);
 
             const auto delay =
                 processedDelayTime[static_cast<size_t> (channel)].getNextValue();
             const auto y = processedDelayLine.popSample (channel, delay);
-            processBlock.setSample (channel, sample, y);
+            highSampleRateBlock.setSample (channel, sample, y);
         }
     }
+
+    oversampler->processSamplesDown (processBlock);
 
     // Apply Makeup
     auto m = makeupValue;
@@ -677,9 +678,11 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 
 void ValentineAudioProcessor::updateLatencyCompensation (bool init)
 {
+    const auto oversamplingFactor =
+        static_cast<float> (oversampler->getOversamplingFactor());
+
     // First order ADAA delays by half a sample at the oversampled rate
-    const auto maximumSaturatorLatency =
-        0.5f / static_cast<float> (oversampler->getOversamplingFactor());
+    const auto maximumSaturatorLatency = 0.5f / oversamplingFactor;
 
     overSamplingLatency = oversampler->getLatencyInSamples();
 
@@ -703,13 +706,15 @@ void ValentineAudioProcessor::updateLatencyCompensation (bool init)
 
     const auto currentSaturatorLatency = isSaturateOn ? maximumSaturatorLatency : 0.0f;
     const auto currentDelay = overSamplingLatency + currentSaturatorLatency;
-    const auto processBufferDelay = cleanBufferDelay - currentDelay;
+    const auto processBufferDelay =
+        (cleanBufferDelay - currentDelay) * oversamplingFactor;
 
     for (size_t channel = 0; channel < static_cast<size_t> (numOutputChannels); ++channel)
     {
         if (init)
         {
-            processedDelayTime[channel].reset (getSampleRate(), 1.0f);
+            processedDelayTime[channel].reset (getSampleRate() * oversamplingFactor,
+                                               1.0f);
             processedDelayTime[channel].setCurrentAndTargetValue (processBufferDelay);
         }
         else
