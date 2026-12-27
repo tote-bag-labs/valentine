@@ -87,6 +87,41 @@ TEST_CASE ("The first sample after a saturator reset does not spike", "[saturati
     REQUIRE (std::abs (buffer.getSample (0, 0)) <= inputLevel);
 }
 
+TEST_CASE ("A small change of saturation makes a small change of level",
+           "[saturation][!shouldfail]")
+{
+    constexpr auto inputLevel = 0.5f;
+    constexpr auto saturationStep = 0.01f;
+    constexpr auto largestLevelStepInDecibels = 0.1f;
+    constexpr auto smallestSaturation = 0.5f;
+    constexpr auto numSteps = 950;
+
+    const auto getSettledLevel = [] (float saturation) {
+        Saturation saturator (Saturation::Type::inverseHyperbolicSineInterp);
+        saturator.setParams (saturation);
+        saturator.reset (testSampleRate);
+
+        auto signal = makeConstantSignal (inputLevel, 0.001);
+        juce::dsp::AudioBlock<float> block (signal);
+        saturator.processBlock (block);
+
+        return getLastSample (signal);
+    };
+
+    auto largestLevelStep = 0.0f;
+    auto previousLevel = getSettledLevel (smallestSaturation);
+
+    for (int step = 1; step <= numSteps; ++step)
+    {
+        const auto level = getSettledLevel (smallestSaturation + step * saturationStep);
+        const auto levelStep = juce::Decibels::gainToDecibels (level / previousLevel);
+        largestLevelStep = std::max (largestLevelStep, std::abs (levelStep));
+        previousLevel = level;
+    }
+
+    REQUIRE (largestLevelStep < largestLevelStepInDecibels);
+}
+
 TEST_CASE ("Both channels follow the same saturation ramp", "[saturation]")
 {
     constexpr auto inputLevel = 0.5f;
