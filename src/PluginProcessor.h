@@ -25,13 +25,11 @@
 /**
 */
 
-class ValentineAudioProcessor : public juce::AudioProcessor,
-                                public juce::AudioProcessorValueTreeState::Listener
+class ValentineAudioProcessor : public juce::AudioProcessor
 {
 public:
     //==============================================================================
     ValentineAudioProcessor();
-    ~ValentineAudioProcessor() override;
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -64,7 +62,6 @@ public:
     void changeProgramName (int, const juce::String&) override;
 
     //==============================================================================
-    void parameterChanged (const juce::String& parameter, float newValue) override;
     void initializeParams (double sampleRate);
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
@@ -113,10 +110,20 @@ public:
     }
 
 private:
+    float getParameterValue (VParameter parameter) const;
+    bool isParameterOn (VParameter parameter) const;
+
+    /** Hands the current parameter values to the DSP, whose state is not thread-safe.
+     *  Call it only from prepareToPlay() and at the start of a block.
+     */
+    void updateParameters();
+
     /** Processes at most as many samples as processBuffer holds. */
     void processChunk (juce::AudioBuffer<float>& buffer, bool isBypassed);
 
     ToteBagPresetManager presetManager;
+
+    std::array<std::atomic<float>*, numParams> parameterValues {};
 
     /** Finds and sets the correct processing delay for compensate for latency
      *  caused by processing.
@@ -152,11 +159,6 @@ private:
      */
     float overSamplingLatency = 0.0f;
 
-    /** Triggers latency recalculation if true.
-     *  Changes to processing that change latency should set this true as well.
-     */
-    juce::Atomic<bool> latencyChanged = false;
-
     using LatencyCompensation =
         juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd>;
     LatencyCompensation processedDelayLine;
@@ -185,22 +187,15 @@ private:
             FFCompParameterDefaults[getParameterIndex (VParameter::makeupGain)])};
 
     // compress and makeup are addressed in dB, interface-wise, but handled linearly here
-    juce::Atomic<float> compressValue {juce::Decibels::decibelsToGain (
-        FFCompParameterDefaults[getParameterIndex (VParameter::inputGain)])},
-        mixValue {1.0f},
-        makeupValue {juce::Decibels::decibelsToGain (
-            FFCompParameterDefaults[getParameterIndex (VParameter::makeupGain)])},
-        currentWidth {0.0f}, currentHeight {0.0f};
+    float compressValue {1.0f}, makeupValue {1.0f};
+
+    juce::Atomic<float> currentWidth {0.0f}, currentHeight {0.0f};
 
     juce::Atomic<int> savedWidth {0};
 
-    juce::Atomic<bool> crushOn {false};
-    juce::Atomic<bool> bypassOn {false};
-    juce::Atomic<bool> clipOn {
-        FFCompParameterDefaults[static_cast<size_t> (VParameter::outputClipEnable)]
-        > 0.5f};
-    juce::Atomic<bool> saturateOn =
-        FFCompParameterDefaults[static_cast<size_t> (VParameter::saturateEnable)] > 0.5f;
+    bool isCrushOn {false};
+    bool isClipOn {false};
+    bool isSaturateOn {false};
 
     // This is used for, yes you guessed it, processing
     juce::AudioBuffer<float> processBuffer;
