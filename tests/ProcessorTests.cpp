@@ -45,6 +45,20 @@ TEST_CASE ("A block larger than prepared sounds the same as small blocks", "[pro
              == render (smallSamplesPerBlock, smallSamplesPerBlock));
 }
 
+TEST_CASE ("Moving Ratio does not click", "[processor][!shouldfail]")
+{
+    constexpr auto inputLevel = 0.5f;
+
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+
+    const auto signal = makeConstantSignal (inputLevel, 2.0);
+    const auto largestRatioStep =
+        largestStepAfterChange (processor, VParameter::ratio, 1.0f, signal);
+
+    REQUIRE (largestRatioStep < largestInaudibleStep);
+}
+
 TEST_CASE ("Playback starts at the set Mix", "[processor]")
 {
     constexpr auto inputLevel = 0.25f;
