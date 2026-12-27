@@ -113,3 +113,17 @@ TEST_CASE_METHOD (PresetFixture,
     presetManager.loadPreset (existingPreset);
     CHECK_THAT (getParameter (VParameter::dryWet), WithinRel (savedMix));
 }
+
+TEST_CASE_METHOD (PresetFixture,
+                  "A loaded preset is named after its file",
+                  "[presets][!shouldfail]")
+{
+    const auto originalPreset = presetDirectory.getFile ("Vox.tbp");
+    const auto copiedPreset = presetDirectory.getFile ("Lead.tbp");
+    presetManager.savePreset (originalPreset);
+    REQUIRE (originalPreset.copyFileTo (copiedPreset));
+
+    presetManager.loadPreset (copiedPreset);
+
+    REQUIRE (getCurrentPresetName() == "Lead");
+}
