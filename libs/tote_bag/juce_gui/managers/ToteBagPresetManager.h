@@ -84,7 +84,7 @@ private:
 
     juce::File presetDirectory;
     juce::String currentPresetName {"Untitled"};
-    juce::Array<juce::String> presetList;
+    juce::StringArray presetList;
 
     juce::AudioProcessor* processor;
 

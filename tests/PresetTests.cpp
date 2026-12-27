@@ -256,9 +256,7 @@ TEST_CASE_METHOD (PresetFixture,
     }
 }
 
-TEST_CASE_METHOD (PresetFixture,
-                  "The preset list is in natural order",
-                  "[presets][!shouldfail]")
+TEST_CASE_METHOD (PresetFixture, "The preset list is in natural order", "[presets]")
 {
     const std::vector<std::string> sortedNames {"Bass", "Lead", "vox 2", "Vox 10"};
     savePresets ({"Vox 10.tbp", "Lead.tbp", "vox 2.tbp", "Bass.tbp"});

@@ -287,6 +287,8 @@ void ToteBagPresetManager::updatePresetList()
 
     for (auto entry : directoryIterator)
         presetList.add (entry.getFile().getFileNameWithoutExtension());
+
+    presetList.sortNatural();
 }
 
 void ToteBagPresetManager::setPresetSavedCallback (PresetSavedCallback callback)
