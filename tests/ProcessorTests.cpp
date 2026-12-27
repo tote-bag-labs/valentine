@@ -45,7 +45,7 @@ TEST_CASE ("A block larger than prepared sounds the same as small blocks", "[pro
              == render (smallSamplesPerBlock, smallSamplesPerBlock));
 }
 
-TEST_CASE ("Moving Ratio does not click", "[processor][!shouldfail]")
+TEST_CASE ("Moving Ratio does not click", "[processor]")
 {
     constexpr auto inputLevel = 0.5f;
 

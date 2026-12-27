@@ -17,6 +17,10 @@ Compressor::Compressor (bool autoRelease)
 void Compressor::setSampleRate (double inSampleRate)
 {
     levelDetector.setSampleRate (inSampleRate);
+
+    ratio.reset (inSampleRate, kGainCurveRampSeconds);
+    knee.reset (inSampleRate, kGainCurveRampSeconds);
+    threshold.reset (inSampleRate, kGainCurveRampSeconds);
 }
 
 void Compressor::setMeterSource (FFAU::LevelMeterSource* source)
@@ -37,17 +41,17 @@ void Compressor::setRelease (float inRelease)
 
 void Compressor::setRatio (float inRatio)
 {
-    ratio.set (inRatio);
+    ratio.setTargetValue (inRatio);
 }
 
 void Compressor::setKnee (float inKnee)
 {
-    knee.set (inKnee);
+    knee.setTargetValue (inKnee);
 }
 
 void Compressor::setThreshold (float inThreshold)
 {
-    threshold.set (inThreshold);
+    threshold.setTargetValue (inThreshold);
 }
 
 void Compressor::reset (int samplesPerBlock)
@@ -82,15 +86,15 @@ inline void Compressor::makeMonoSidechain (const juce::dsp::AudioBlock<float>& i
 
 inline float Compressor::calculateGain (float inputSample)
 {
-    auto T = threshold.get();
+    auto T = threshold.getNextValue();
     jassert (T != -1.0f);
 
-    auto W = knee.get();
+    auto W = knee.getNextValue();
     jassert (W != -1.0f);
 
     auto overshoot = inputSample - T;
     auto doubleOvershoot = 2.0f * overshoot;
-    auto R = ratio.get();
+    auto R = ratio.getNextValue();
     auto cvOutput = 0.0f;
 
     if (W > 0.0f)
@@ -121,7 +125,7 @@ inline float Compressor::calculateGain (float inputSample)
 
 inline float Compressor::getMakeupGain()
 {
-    return -threshold.get() * (1.0f / ratio.get() - 1.0f) / 2.0f;
+    return -threshold.getTargetValue() * (1.0f / ratio.getTargetValue() - 1.0f) / 2.0f;
 }
 
 void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)

@@ -52,8 +52,12 @@ public:
 private:
     juce::WeakReference<FFAU::LevelMeterSource> meterSource;
 
-    juce::Atomic<float> ratio {-1.0f}, knee {-1.0f}, msAttack {-1.0f}, msRelease {-1.0f},
-        threshold {-1.0};
+    static constexpr double kGainCurveRampSeconds = 0.05;
+
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> ratio {-1.0f},
+        knee {-1.0f}, threshold {-1.0f};
+
+    juce::Atomic<float> msAttack {-1.0f}, msRelease {-1.0f};
 
     EnvelopeDetector levelDetector;
     juce::AudioBuffer<float> analysisSignal;
