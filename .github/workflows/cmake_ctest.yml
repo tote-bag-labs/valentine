@@ -2,7 +2,10 @@ name: Valentine
 
 on:
   workflow_dispatch: # lets you run a build from the UI
+  pull_request:
   push:
+    branches: [main]
+    tags: ['v*']
 
 # When pushing new commits, cancel any running builds on that branch
 concurrency:
