@@ -137,6 +137,8 @@ void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
     auto numSamples = inAudio.getNumSamples();
     auto numChannels = inAudio.getNumChannels();
 
+    auto* reductionMeter = meterSource.get();
+
     auto sidechain = analysisSignal.getWritePointer (0);
     for (size_t sample = 0; sample < numSamples; sample++)
     {
@@ -148,7 +150,10 @@ void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
         controlVoltage = calculateGain (controlVoltage);
         controlVoltage = juce::Decibels::decibelsToGain (controlVoltage);
 
-        meterSource->setReductionLevel (controlVoltage);
+        if (reductionMeter != nullptr)
+        {
+            reductionMeter->setReductionLevel (controlVoltage);
+        }
 
         sidechain[sample] = controlVoltage;
     }
