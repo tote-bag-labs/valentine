@@ -176,32 +176,37 @@ bool ToteBagPresetManager::loadPreset (juce::File presetToLoad)
     return true;
 }
 
-void ToteBagPresetManager::loadPreset (int index)
+bool ToteBagPresetManager::loadPreset (int index)
 {
     auto presetToLoad = juce::File (
         presetDirectory.getFullPathName() + static_cast<std::string> (directorySeparator)
         + getPresetName (index) + static_cast<std::string> (presetFileExtension));
-    loadPreset (presetToLoad);
+    return loadPreset (presetToLoad);
 }
 
 void ToteBagPresetManager::loadNextPreset()
 {
-    auto newPresetIndex = mCurrentPresetIndex + 1;
-    if (newPresetIndex > presetList.size() - 1)
-    {
-        newPresetIndex = 0;
-    }
-    loadPreset (newPresetIndex);
+    loadClosestPreset (mCurrentPresetIndex, 1);
 }
 
 void ToteBagPresetManager::loadPreviousPreset()
 {
-    auto newPresetIndex = mCurrentPresetIndex - 1;
-    if (newPresetIndex < 0)
+    loadClosestPreset (mCurrentPresetIndex, -1);
+}
+
+void ToteBagPresetManager::loadClosestPreset (int startIndex, int indexStep)
+{
+    const auto numberOfPresets = presetList.size();
+
+    for (int stepCount = 1; stepCount <= numberOfPresets; ++stepCount)
     {
-        newPresetIndex = presetList.size() - 1;
+        const auto index = startIndex + stepCount * indexStep + numberOfPresets;
+
+        if (loadPreset (index % numberOfPresets))
+        {
+            return;
+        }
     }
-    loadPreset (newPresetIndex);
 }
 
 const juce::String ToteBagPresetManager::getPresetName (int inPresetIndex)

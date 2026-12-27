@@ -158,7 +158,7 @@ TEST_CASE_METHOD (PresetFixture,
 
 TEST_CASE_METHOD (PresetFixture,
                   "Next and Previous step past a preset that cannot be loaded",
-                  "[presets][!shouldfail]")
+                  "[presets]")
 {
     saveThreePresets();
     const auto firstPreset = presetManager.getPresetName (0).toStdString();
@@ -182,4 +182,20 @@ TEST_CASE_METHOD (PresetFixture,
 
     presetManager.loadPreviousPreset();
     CHECK (getCurrentPresetName() == firstPreset);
+}
+
+TEST_CASE_METHOD (PresetFixture,
+                  "Next and Previous change nothing when no preset can be loaded",
+                  "[presets]")
+{
+    const auto presetFile = presetDirectory.getFile ("Vox.tbp");
+    presetManager.savePreset (presetFile);
+    presetManager.savePreset (presetDirectory.getFile ("Lead.tbp"));
+    REQUIRE (presetFile.replaceWithText (corruptContent));
+    REQUIRE (presetDirectory.getFile ("Lead.tbp").deleteFile());
+
+    presetManager.loadNextPreset();
+    presetManager.loadPreviousPreset();
+
+    REQUIRE (getCurrentPresetName() == "Lead");
 }
