@@ -269,3 +269,16 @@ TEST_CASE_METHOD (PresetFixture, "The preset list is in natural order", "[preset
 
     REQUIRE (presetNames == sortedNames);
 }
+
+TEST_CASE_METHOD (PresetFixture,
+                  "Next finds a preset added from outside the plugin",
+                  "[presets][!shouldfail]")
+{
+    const auto savedPreset = presetDirectory.getFile ("Bass.tbp");
+    presetManager.savePreset (savedPreset);
+    REQUIRE (savedPreset.copyFileTo (presetDirectory.getFile ("Lead.tbp")));
+
+    presetManager.loadNextPreset();
+
+    REQUIRE (getCurrentPresetName() == "Lead");
+}
