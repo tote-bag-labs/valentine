@@ -36,3 +36,28 @@ TEST_CASE_METHOD (PresetFixture,
 
     REQUIRE (presetFile.existsAsFile());
 }
+
+#if !JUCE_WINDOWS
+TEST_CASE_METHOD (PresetFixture,
+                  "A failed save keeps the old preset and the current name",
+                  "[presets][!shouldfail]")
+{
+    constexpr auto maximumFileSize = 16;
+    const auto presetFile = presetDirectory.getFile ("Vox.tbp");
+    presetManager.savePreset (presetFile);
+    presetManager.savePreset (presetDirectory.getFile ("Lead.tbp"));
+    juce::MemoryBlock savedPreset;
+    REQUIRE (presetFile.loadFileAsData (savedPreset));
+
+    {
+        const ScopedFileSizeLimit fileSizeLimit (maximumFileSize);
+        presetManager.savePreset (presetFile);
+    }
+
+    juce::MemoryBlock presetAfterFailedSave;
+    REQUIRE (presetFile.loadFileAsData (presetAfterFailedSave));
+
+    CHECK (presetAfterFailedSave.matches (savedPreset.getData(), savedPreset.getSize()));
+    CHECK (getCurrentPresetName() == "Lead");
+}
+#endif

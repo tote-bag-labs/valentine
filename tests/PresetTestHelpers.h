@@ -2,6 +2,11 @@
 
 #include "ProcessorTestHelpers.h"
 
+#if !JUCE_WINDOWS
+    #include <csignal>
+    #include <sys/resource.h>
+#endif
+
 /** Avoids juce::File::tempDirectory, which is in the user's Library folder on macOS. */
 class TemporaryPresetDirectory
 {
@@ -51,3 +56,31 @@ struct PresetFixture
     ValentineAudioProcessor processor;
     ToteBagPresetManager& presetManager = processor.getPresetManager();
 };
+
+#if !JUCE_WINDOWS
+/** Makes writes fail partway through a file, as they do on a full disk. */
+class ScopedFileSizeLimit
+{
+public:
+    explicit ScopedFileSizeLimit (rlim_t maximumBytes)
+        : previousSignalHandler (std::signal (SIGXFSZ, SIG_IGN))
+    {
+        getrlimit (RLIMIT_FSIZE, &previousLimit);
+        auto limit = previousLimit;
+        limit.rlim_cur = maximumBytes;
+        setrlimit (RLIMIT_FSIZE, &limit);
+    }
+
+    ~ScopedFileSizeLimit()
+    {
+        setrlimit (RLIMIT_FSIZE, &previousLimit);
+        std::signal (SIGXFSZ, previousSignalHandler);
+    }
+
+private:
+    void (*previousSignalHandler) (int);
+    rlimit previousLimit;
+
+    JUCE_DECLARE_NON_COPYABLE (ScopedFileSizeLimit)
+};
+#endif
