@@ -69,6 +69,25 @@ TEST_CASE ("Moving Ratio does not click", "[processor]")
     REQUIRE (largestRatioStep < largestInaudibleStep);
 }
 
+TEST_CASE ("Switching Saturate does not click", "[processor][!shouldfail]")
+{
+    constexpr auto inputLevel = 0.5f;
+    const auto valueAfterSwitch = GENERATE (0.0f, 1.0f);
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::saturation, 10.0f);
+    setParameter (processor, VParameter::saturateEnable, 1.0f - valueAfterSwitch);
+    prepareProcessor (processor);
+
+    const auto signal = makeConstantSignal (inputLevel, 2.0);
+    const auto largestSwitchStep = largestStepAfterChange (processor,
+                                                           VParameter::saturateEnable,
+                                                           valueAfterSwitch,
+                                                           signal);
+
+    REQUIRE (largestSwitchStep < largestInaudibleStep);
+}
+
 TEST_CASE ("Playback starts at the set Mix", "[processor]")
 {
     constexpr auto inputLevel = 0.25f;
