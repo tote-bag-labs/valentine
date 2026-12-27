@@ -203,7 +203,7 @@ jobs:
         xcrun stapler staple "${{ runner.temp }}/${{ env.OUTPUT_FILENAME }}.dmg"
 
     - name: Cleanup Keychain
-      if: ${{ matrix.name == 'macOS' && env.HAS_SIGNING == 'true' }}
+      if: ${{ always() && matrix.name == 'macOS' && env.HAS_SIGNING == 'true' }}
       shell: bash
       env:
         KEYCHAINPATH: ${{ runner.temp }}/app-signing.keychain-db
