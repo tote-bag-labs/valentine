@@ -63,6 +63,24 @@ TEST_CASE ("Playback starts at the set Mix", "[processor]")
     REQUIRE (lastSample < inputLevel / 2.0f);
 }
 
+TEST_CASE ("Playback starts at the set gains", "[processor][!shouldfail]")
+{
+    constexpr auto inputLevel = 0.25f;
+    constexpr auto gainDecibels = -21.0f;
+    // The gain ramp lasts one block, which has to outlast the latency to be heard.
+    constexpr auto longSamplesPerBlock = 512;
+    const auto parameter = GENERATE (VParameter::inputGain, VParameter::makeupGain);
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, parameter, gainDecibels);
+    prepareProcessor (processor, testSampleRate, longSamplesPerBlock);
+
+    auto signal = makeConstantSignal (inputLevel, 0.01);
+    processInBlocks (processor, signal, longSamplesPerBlock);
+
+    REQUIRE (signal.getMagnitude (0, signal.getNumSamples()) < inputLevel / 2.0f);
+}
+
 TEST_CASE ("Every parameter changes the sound during playback", "[processor]")
 {
     constexpr auto loudLevel = 0.5f;
