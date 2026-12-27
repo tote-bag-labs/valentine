@@ -124,7 +124,7 @@ TEST_CASE ("Moving Saturate ramps over five milliseconds", "[processor]")
     REQUIRE (std::abs (finalLevel - finishedLevel) < largestFinishedDifference);
 }
 
-TEST_CASE ("The output recovers from a bad input sample", "[processor][!shouldfail]")
+TEST_CASE ("The output recovers from a bad input sample", "[processor]")
 {
     using FloatLimits = std::numeric_limits<float>;
 

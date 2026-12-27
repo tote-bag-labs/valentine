@@ -23,6 +23,31 @@ inline constexpr float kDownSampleRate = 27500.0f;
 inline constexpr float kRmsTime = 50.0f;
 inline constexpr double kDryWetRampLength = .10;
 
+/** 120 dB above full scale, which no real signal reaches. With every gain at its maximum,
+ *  the squares of the values that follow from it still fit into a float.
+ */
+inline constexpr float kMaximumInputLevel = 1.0e6f;
+
+/** A sample that is not finite, or that overflows later, would stay in the state of the
+ *  filters and the envelope.
+ */
+inline void limitInputSamples (juce::AudioBuffer<float>& buffer)
+{
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+    {
+        auto* samples = buffer.getWritePointer (channel);
+
+        for (int sampleIndex = 0; sampleIndex < buffer.getNumSamples(); ++sampleIndex)
+        {
+            const auto sample = samples[sampleIndex];
+            samples[sampleIndex] =
+                std::isfinite (sample)
+                    ? std::clamp (sample, -kMaximumInputLevel, kMaximumInputLevel)
+                    : 0.0f;
+        }
+    }
+}
+
 /** Returns a juce::String for a given value, with
  *  the level of precision adjusted based on the value
  *  size.
@@ -288,6 +313,8 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     {
         return;
     }
+
+    detail::limitInputSamples (buffer);
 
     updateParameters();
     updateLatencyCompensation (false);
