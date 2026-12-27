@@ -12,6 +12,38 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+namespace
+{
+bool writeContent (const juce::File& file, const juce::MemoryBlock& content)
+{
+    {
+        juce::FileOutputStream stream (file);
+        stream.write (content.getData(), content.getSize());
+        stream.flush();
+
+        if (stream.failedToOpen() || stream.getStatus().failed())
+        {
+            return false;
+        }
+    }
+
+    // The stream does not report a write that stopped partway.
+    const auto writtenSize = static_cast<size_t> (file.getSize());
+    return writtenSize == content.getSize();
+}
+
+bool replaceFileContent (const juce::File& file, const juce::MemoryBlock& content)
+{
+    // A name made from the preset's could be too long for the file system. With the preset
+    // extension, a file left behind by a killed process would be listed as a preset.
+    const auto temporaryName = juce::Uuid().toString() + ".tmp";
+    const juce::TemporaryFile temporaryFile (file, file.getSiblingFile (temporaryName));
+
+    return writeContent (temporaryFile.getFile(), content)
+           && temporaryFile.overwriteTargetFileWithTemporary();
+}
+}
+
 ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor)
     : processor (inProcessor)
 {
@@ -163,21 +195,20 @@ void ToteBagPresetManager::createDefaultPreset()
 
 void ToteBagPresetManager::savePreset (juce::File presetFile)
 {
-    // check if the file passed in actually exists. if not, create it
-    if (!presetFile.exists())
-        presetFile.create();
-    else
-        presetFile.deleteFile();
+    const auto previousPresetName = currentPresetName;
 
-    // update preset name for GUI display
+    // the saved state includes the preset name
     currentPresetName = presetFile.getFileNameWithoutExtension();
 
     // allocate memory on the stack, and fill it with our preset data
     juce::MemoryBlock destinationData;
     processor->getStateInformation (destinationData);
 
-    // write the preset data to file
-    presetFile.appendData (destinationData.getData(), destinationData.getSize());
+    if (!replaceFileContent (presetFile, destinationData))
+    {
+        currentPresetName = previousPresetName;
+        return;
+    }
 
     updatePresetList();
 

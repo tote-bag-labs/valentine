@@ -40,7 +40,7 @@ TEST_CASE_METHOD (PresetFixture,
 #if !JUCE_WINDOWS
 TEST_CASE_METHOD (PresetFixture,
                   "A failed save keeps the old preset and the current name",
-                  "[presets][!shouldfail]")
+                  "[presets]")
 {
     constexpr auto maximumFileSize = 16;
     const auto presetFile = presetDirectory.getFile ("Vox.tbp");
@@ -59,5 +59,31 @@ TEST_CASE_METHOD (PresetFixture,
 
     CHECK (presetAfterFailedSave.matches (savedPreset.getData(), savedPreset.getSize()));
     CHECK (getCurrentPresetName() == "Lead");
+}
+
+TEST_CASE_METHOD (PresetFixture,
+                  "A preset with the longest possible file name is saved",
+                  "[presets]")
+{
+    constexpr auto longestFileNameLength = 255;
+    const juce::String extension (".tbp");
+    const auto presetName =
+        juce::String::repeatedString ("m", longestFileNameLength - extension.length());
+    const auto presetFile = presetDirectory.getFile (presetName + extension);
+
+    presetManager.savePreset (presetFile);
+
+    REQUIRE (presetFile.existsAsFile());
+}
+
+TEST_CASE_METHOD (PresetFixture,
+                  "A process killed during a save adds no preset to the list",
+                  "[presets]")
+{
+    REQUIRE (saveInKilledProcess (presetManager, presetDirectory.getFile ("Vox.tbp")));
+
+    presetManager.setPresetDirectory (presetDirectory.directory);
+
+    REQUIRE (presetManager.getNumberOfPresets() == 0);
 }
 #endif

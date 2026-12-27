@@ -4,7 +4,10 @@
 
 #if !JUCE_WINDOWS
     #include <csignal>
+    #include <cstdlib>
     #include <sys/resource.h>
+    #include <sys/wait.h>
+    #include <unistd.h>
 #endif
 
 /** Avoids juce::File::tempDirectory, which is in the user's Library folder on macOS. */
@@ -83,4 +86,26 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE (ScopedFileSizeLimit)
 };
+
+/** Saves in a child process, which the system kills when it writes the first byte.
+    Returns whether the process was killed. */
+inline bool saveInKilledProcess (ToteBagPresetManager& presetManager,
+                                 const juce::File& presetFile)
+{
+    const auto childProcess = fork();
+
+    if (childProcess == 0)
+    {
+        constexpr rlimit noFileContent {0, 0};
+        std::signal (SIGXFSZ, SIG_DFL);
+        setrlimit (RLIMIT_FSIZE, &noFileContent);
+        presetManager.savePreset (presetFile);
+        _exit (EXIT_SUCCESS);
+    }
+
+    auto status = 0;
+    waitpid (childProcess, &status, 0);
+
+    return WIFSIGNALED (status);
+}
 #endif
