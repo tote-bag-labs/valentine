@@ -10,9 +10,6 @@ TARGET_DIR=$4 # directory to which installer will be placed
 VERSION=$5 # version number
 SIGNING_ID=$6
 
-TMPDIR="./installer-tmp"
-mkdir -p $TMPDIR
-
 echo "MAKE from $INDIR $RESOURCES_DIR into $TARGET_DIR with $VERSION"
 
 VST3="${PRODUCT}.vst3"
@@ -29,6 +26,9 @@ fi
 
 OUTPUT_BASE_FILENAME="${PRODUCTFILE}-$VERSION-macOs"
 
+WORK_DIR=$(mktemp -d) || exit 1
+trap 'rm -rf "$WORK_DIR"' EXIT
+
 
 build_flavor()
 {
@@ -40,8 +40,8 @@ build_flavor()
 
     echo --- BUILDING ${PRODUCTFILE}_${flavor}.pkg from "$flavorprod" ---
 
-    workdir=$TMPDIR/$flavor
-    mkdir -p $workdir
+    workdir="$WORK_DIR/$flavor"
+    mkdir -p "$workdir"
 
     # In the past we would pkgbuild --analyze first to make a plist file, but we are perfectly fine with the
     # defaults, so we skip that step here. http://thegreyblog.blogspot.com/2014/06/os-x-creating-packages-from-command_2.html
@@ -51,12 +51,12 @@ build_flavor()
     # by moving the product to a tmp dir
 
     cp -r "$INDIR/$flavor/$flavorprod" "$workdir"
-    ls -l $workdir
+    ls -l "$workdir"
 
     # Package the sucker. This will be wrapped by productbuild, so no need to sign here
-    pkgbuild --root $workdir --identifier $ident --version $VERSION --install-location "$loc" "$TMPDIR/${PRODUCTFILE}_${flavor}.pkg" $sca || exit 1
+    pkgbuild --root "$workdir" --identifier $ident --version $VERSION --install-location "$loc" "$WORK_DIR/${PRODUCTFILE}_${flavor}.pkg" $sca || exit 1
 
-    rm -rf $workdir
+    rm -rf "$workdir"
 }
 
 
@@ -70,7 +70,7 @@ fi
 
 
 echo --- Sub Packages Created ---
-ls "${TMPDIR}"
+ls "${WORK_DIR}"
 
 # create distribution.xml
 
@@ -85,7 +85,7 @@ if [[ -d $INDIR/"AU"/$AU ]]; then
 	AU_CHOICE_DEF="<choice id=\"com.tote-bag-labs.${PRODUCTFILE}.component.pkg\" visible=\"true\" start_selected=\"true\" title=\"${PRODUCT} Audio Unit\"><pkg-ref id=\"com.tote-bag-labs.${PRODUCTFILE}.component.pkg\"/></choice><pkg-ref id=\"com.tote-bag-labs.${PRODUCTFILE}.component.pkg\" version=\"${VERSION}\" onConclusion=\"none\">${PRODUCTFILE}_AU.pkg</pkg-ref>"
 fi
 
-cat > $TMPDIR/distribution.xml << XMLEND
+cat > "$WORK_DIR/distribution.xml" << XMLEND
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="1">
     <title>${PRODUCT} ${VERSION}</title>
@@ -107,11 +107,11 @@ XMLEND
 echo "Building installation bundle"
 
 # copy resources into temp dir
-mkdir -p "${TMPDIR}/${RESOURCES_DIR}"
-cp -r "${RESOURCES_DIR}/Readme.rtf" "${TMPDIR}/${RESOURCES_DIR}"
-cp -r "${RESOURCES_DIR}/License.txt" "${TMPDIR}/${RESOURCES_DIR}"
+mkdir -p "${WORK_DIR}/${RESOURCES_DIR}"
+cp -r "${RESOURCES_DIR}/Readme.rtf" "${WORK_DIR}/${RESOURCES_DIR}"
+cp -r "${RESOURCES_DIR}/License.txt" "${WORK_DIR}/${RESOURCES_DIR}"
 
-pushd ${TMPDIR}
+pushd "${WORK_DIR}"
 
 if [[ ! -z "$SIGNING_ID" ]]; then
     echo productbuild --sign "$SIGNING_ID" --distribution "distribution.xml" --package-path "." --resources "${RESOURCES_DIR}" "$OUTPUT_BASE_FILENAME.pkg"
@@ -126,4 +126,4 @@ echo --- Main Package Created ---
 popd
 
 # move completed package to output directory
-mv "${TMPDIR}/${OUTPUT_BASE_FILENAME}.pkg" "${TARGET_DIR}"
+mv "${WORK_DIR}/${OUTPUT_BASE_FILENAME}.pkg" "${TARGET_DIR}"
