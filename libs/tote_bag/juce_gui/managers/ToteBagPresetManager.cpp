@@ -256,23 +256,6 @@ void ToteBagPresetManager::setLastChosenPresetName (juce::String newPresetName)
     currentPresetName = newPresetName;
 }
 
-void ToteBagPresetManager::createDefaultPreset()
-{
-    auto& parameters = processor->getParameters();
-
-    for (int i = 0; i < parameters.size(); i++)
-    {
-        auto parameter =
-            (juce::AudioProcessorParameterWithID*) parameters.getUnchecked (i);
-
-        const float defaultValue = parameter->getDefaultValue();
-
-        parameter->setValueNotifyingHost (defaultValue);
-    }
-
-    setLastChosenPresetName ("Untitled");
-}
-
 void ToteBagPresetManager::savePreset (juce::File chosenFile)
 {
     const auto presetFile = getFileToSaveTo (chosenFile);
