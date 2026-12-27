@@ -40,7 +40,7 @@ Parameters
 ----------
 - **Crush**: increases the amount of bit crushing. Downsamples the signal to 27.5kHz. Enabled using the Crush button.
 - **Compress**: sets the gain applied to signal before compression. Use this to increase the amount of compression and distortion affecting the signal.
-- **Saturate**: sets the amount of gain applied to signal before Valentine's waveshaper. Gain is compensated to prevent huge volume boost when you just want more dirt. Enabled using the Crush Enable Button.
+- **Saturate**: sets the amount of gain applied to signal before Valentine's waveshaper. Gain is compensated to prevent huge volume boost when you just want more dirt. Enabled using the Saturate button.
 - **Ratio**: sets the compression ratio. "Infinity" is more like 1000:1. Increasing this also increases threshold and decreases knee.
 - **Attack**: sets compression attack time.
 - **Release**: sets compression release time.
