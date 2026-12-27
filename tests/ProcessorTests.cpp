@@ -4,6 +4,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <complex>
 #include <limits>
 #include <utility>
 
@@ -293,6 +294,61 @@ TEST_CASE ("A reset silences the audio that was playing", "[processor]")
     processInBlocks (processor, output);
 
     REQUIRE (output == silence);
+}
+
+constexpr auto analysisLength = static_cast<int> (0.5 * testSampleRate);
+
+/** Returns the delay of the output in samples, from the phase of the given frequency in the
+    last half second of both signals. The delay must be shorter than half a period. */
+static double measureDelay (const juce::AudioBuffer<float>& input,
+                            const juce::AudioBuffer<float>& output,
+                            double frequency)
+{
+    const auto phaseIncrement =
+        juce::MathConstants<double>::twoPi * frequency / testSampleRate;
+    const auto numSamples = input.getNumSamples();
+    const auto analysisStart = numSamples - analysisLength;
+
+    std::complex<double> inputComponent;
+    std::complex<double> outputComponent;
+
+    for (int sampleIndex = analysisStart; sampleIndex < numSamples; ++sampleIndex)
+    {
+        const auto rotation = std::polar (1.0, -phaseIncrement * sampleIndex);
+        inputComponent +=
+            rotation * static_cast<double> (input.getSample (0, sampleIndex));
+        outputComponent +=
+            rotation * static_cast<double> (output.getSample (0, sampleIndex));
+    }
+
+    return std::arg (inputComponent / outputComponent) / phaseIncrement;
+}
+
+TEST_CASE ("The wet and the dry signal arrive after the reported latency",
+           "[processor][!shouldfail]")
+{
+    constexpr auto frequency = 100.0;
+    constexpr auto levelBelowThreshold = 0.05f;
+    constexpr auto largestDelayError = 0.01;
+    const auto isSaturateOn = GENERATE (false, true);
+    const auto isClipOn = GENERATE (false, true);
+    const auto mix = GENERATE (0.0f, 100.0f);
+    CAPTURE (isSaturateOn, isClipOn, mix);
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::dryWet, mix);
+    prepareProcessor (processor);
+    const auto reportedLatency = processor.getLatencySamples();
+
+    setParameter (processor, VParameter::saturateEnable, isSaturateOn ? 1.0f : 0.0f);
+    setParameter (processor, VParameter::outputClipEnable, isClipOn ? 1.0f : 0.0f);
+    const auto input = makeSineSignal (frequency, levelBelowThreshold, 2.0);
+    auto output = input;
+    processInBlocks (processor, output);
+
+    REQUIRE (processor.getLatencySamples() == reportedLatency);
+    REQUIRE (std::abs (measureDelay (input, output, frequency) - reportedLatency)
+             < largestDelayError);
 }
 
 TEST_CASE ("Every parameter changes the sound during playback", "[processor]")
