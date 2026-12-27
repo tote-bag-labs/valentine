@@ -29,10 +29,6 @@ LookAndFeel::LookAndFeel()
 
     setupDefaultMeterColours();
 
-    // slider colours
-    setColour (ColourIds::knobColourId, sliderGrey);
-    setColour (ColourIds::pointerColourId, juce::Colours::black);
-
     // slider text box colours
     setColour (juce::Slider::backgroundColourId, sliderGrey);
     setColour (juce::Slider::thumbColourId, puttyGrey);
