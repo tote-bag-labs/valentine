@@ -21,15 +21,13 @@ ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor)
         + static_cast<std::string> (directorySeparator) + "Tote Bag"
         + static_cast<std::string> (directorySeparator) + processor->getName());
 
-    // checks if preset directory is there—if not, it creates the directory
-    if (!presetDirectory.exists())
-        presetDirectory.createDirectory();
-
     updatePresetList();
 }
 
 void ToteBagPresetManager::savePresetToFile()
 {
+    presetDirectory.createDirectory();
+
     const juce::String currentPresetPath = presetDirectory.getFullPathName()
                                            + static_cast<std::string> (directorySeparator)
                                            + currentPresetName;
