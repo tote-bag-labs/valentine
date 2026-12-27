@@ -63,7 +63,6 @@ public:
     void changeProgramName (int, const juce::String&) override;
 
     //==============================================================================
-    void initializeParams (double sampleRate);
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
     void initializeDSP();
@@ -189,16 +188,13 @@ private:
 
     // used to maintain state for ApplyGainRamp
     // compress and makeup are addressed in dB, interface-wise, but handled linearly here
-    float smoothedGain {1.0f},
-        currentGain {juce::Decibels::decibelsToGain (
+    float currentGain {juce::Decibels::decibelsToGain (
             FFCompParameterDefaults[getParameterIndex (VParameter::inputGain)])},
         currentMakeup {juce::Decibels::decibelsToGain (
             FFCompParameterDefaults[getParameterIndex (VParameter::makeupGain)])};
 
     // compress and makeup are addressed in dB, interface-wise, but handled linearly here
     float compressValue {1.0f}, makeupValue {1.0f};
-
-    juce::Atomic<float> currentWidth {0.0f}, currentHeight {0.0f};
 
     juce::Atomic<int> savedWidth {0};
 
@@ -210,7 +206,6 @@ private:
     juce::AudioBuffer<float> processBuffer;
 
     // DSP objects
-    std::unique_ptr<tote_bag::audio_helpers::SimpleOnePole<float>> dryWetFilter;
     std::unique_ptr<Oversampling> oversampler;
     std::unique_ptr<Compressor> ffCompressor;
     std::unique_ptr<Saturation> saturator;
