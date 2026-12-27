@@ -261,6 +261,7 @@ void PresetPanel::handlePresetDisplaySelection()
     if (mPresetDisplay.getSelectedItemIndex() != -1)
     {
         presetManager.loadPreset (mPresetDisplay.getSelectedItemIndex());
+        updatePresetDisplay();
     }
 }
 

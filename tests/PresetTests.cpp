@@ -202,7 +202,7 @@ TEST_CASE_METHOD (PresetFixture,
 
 TEST_CASE_METHOD (PresetFixture,
                   "The display keeps the current preset when a selection fails",
-                  "[presets][!shouldfail]")
+                  "[presets]")
 {
     const auto corruptFile = presetDirectory.getFile ("Corrupt.tbp");
     presetManager.savePreset (corruptFile);
