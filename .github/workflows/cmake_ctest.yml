@@ -35,7 +35,7 @@ jobs:
       matrix:
         include:
           - name: Linux
-            os: ubuntu-22.04
+            os: ubuntu-24.04
             pluginval-binary: ./pluginval
             pluginval-strictness: 10
           - name: macOS
@@ -62,7 +62,7 @@ jobs:
       if: runner.os == 'Linux'
       # Thanks to McMartin & co https://forum.juce.com/t/list-of-juce-dependencies-under-linux/15121/44
       run: |
-        sudo apt-get update && sudo apt install libasound2-dev libx11-dev libxinerama-dev libxext-dev libfreetype6-dev libwebkit2gtk-4.0-dev libglu1-mesa-dev xvfb fluxbox ninja-build
+        sudo apt-get update && sudo apt install libasound2-dev libx11-dev libxinerama-dev libxext-dev libfreetype6-dev libxrandr-dev libxcursor-dev libxcomposite-dev libxrender-dev libfontconfig1-dev libglu1-mesa-dev xvfb fluxbox ninja-build
         sudo /usr/bin/Xvfb $DISPLAY &
 
     # This lets us use sscache on Windows
