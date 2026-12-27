@@ -24,6 +24,12 @@ ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor)
     updatePresetList();
 }
 
+void ToteBagPresetManager::setPresetDirectory (const juce::File& newPresetDirectory)
+{
+    presetDirectory = newPresetDirectory;
+    updatePresetList();
+}
+
 void ToteBagPresetManager::savePresetToFile()
 {
     presetDirectory.createDirectory();

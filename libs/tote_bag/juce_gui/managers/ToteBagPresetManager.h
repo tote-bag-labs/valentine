@@ -35,6 +35,8 @@ public:
 
     ToteBagPresetManager (juce::AudioProcessor* inProcessor);
 
+    void setPresetDirectory (const juce::File& newPresetDirectory);
+
     /** Returns the number of presets loaded to the local presets array */
     const int getNumberOfPresets();
 
@@ -43,6 +45,10 @@ public:
 
     /** Opens a modal window and loads preset from the selected location */
     void loadPresetFromFile();
+
+    void savePreset (juce::File presetFile);
+
+    void loadPreset (juce::File presetToLoad);
 
     void loadPreset (int presetIndex);
 
@@ -65,10 +71,6 @@ public:
 private:
     /** Resets the processor to its default state, creating an "Untitled" preset */
     void createDefaultPreset();
-
-    void savePreset (juce::File presetToSave);
-
-    void loadPreset (juce::File presetToLoad);
 
     /** Iterates over the preset directory and adds the files to localPresets  */
     void updatePresetList();
