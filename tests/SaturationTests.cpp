@@ -42,7 +42,7 @@ static float largestAliasInDecibels (const juce::AudioBuffer<float>& signal,
     return juce::Decibels::gainToDecibels (largestAlias / fundamental);
 }
 
-TEST_CASE ("Saturating a high note adds no audible aliasing", "[saturation][!shouldfail]")
+TEST_CASE ("Saturating a high note adds no audible aliasing", "[saturation]")
 {
     constexpr auto oversampledRate = 4.0 * testSampleRate;
     constexpr auto inputLevel = 0.5f;

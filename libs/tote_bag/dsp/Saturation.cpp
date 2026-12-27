@@ -40,12 +40,8 @@ void Saturation::reset (double sampleRate)
 
 void Saturation::clearBuffers()
 {
-    const auto antiderivativeAtZero = saturationType == Type::inverseHyperbolicSineInterp
-                                          ? invHypeSineAntiDeriv (0.0f)
-                                          : hyperTanFirstAntiDeriv (0.0f);
-
     xState.clear();
-    antiderivState.fill (antiderivativeAtZero);
+    antiderivState.fill (0.0);
 }
 
 inline float Saturation::calcGain (float inputSample, float sat)
@@ -57,32 +53,36 @@ inline float Saturation::calcGain (float inputSample, float sat)
 }
 
 //===============================================================================
-inline float Saturation::invHypeSineAntiDeriv (float x)
+inline double Saturation::invHypeSineAntiDeriv (double x, float sat)
 {
-    return x * std::asinh (x) - sqrt (x * x + 1.0f);
+    const double gain = calcGain (static_cast<float> (x), sat);
+    const auto scaledInput = x * gain;
+    const auto antiDeriv = scaledInput * std::asinh (scaledInput)
+                           - std::sqrt (scaledInput * scaledInput + 1.0) + 1.0;
+
+    return antiDeriv * compensationGain<inverseHyperbolicSineTag> (gain) / gain;
 }
 
-inline float Saturation::inverseHyperbolicSineInterp (float x, size_t channel)
+inline float Saturation::inverseHyperbolicSineInterp (float x, size_t channel, float sat)
 {
-    auto stateSample = xState.getSample (static_cast<int> (channel), 0);
-    auto diff = x - stateSample;
+    constexpr auto smallestUsableDiff = 1.0e-6;
 
-    auto antiDeriv = invHypeSineAntiDeriv (x);
-    auto output = 0.0f;
-    if (std::abs (diff) < 1.0e-4f)
-    {
-        auto input = (x + stateSample) / 2.f;
-        output = std::asinh (input);
-    }
-    else
-    {
-        output = (antiDeriv - antiderivState[channel]) / diff;
-    }
-
+    const double currentInput = x;
+    const double previousInput = xState.getSample (static_cast<int> (channel), 0);
+    const auto diff = currentInput - previousInput;
     xState.setSample (static_cast<int> (channel), 0, x);
-    antiderivState[channel] = antiDeriv;
 
-    return output;
+    if (std::abs (diff) < smallestUsableDiff)
+    {
+        const auto input = (currentInput + previousInput) / 2.0;
+        const double gain = calcGain (static_cast<float> (input), sat);
+        return static_cast<float> (std::asinh (input * gain)
+                                   * compensationGain<inverseHyperbolicSineTag> (gain));
+    }
+
+    const auto antiDerivDiff = invHypeSineAntiDeriv (currentInput, sat)
+                               - invHypeSineAntiDeriv (previousInput, sat);
+    return static_cast<float> (antiDerivDiff / diff);
 }
 
 inline float Saturation::sineArcTangent (float x, float gain)
@@ -151,8 +151,7 @@ inline float Saturation::processSample (float inputSample, size_t channel, float
                    * compensationGain<hyperbolicTangentTag> (gain);
 
         case Type::inverseHyperbolicSineInterp:
-            return inverseHyperbolicSineInterp (inputSample * gain, channel)
-                   * compensationGain<inverseHyperbolicSineTag> (gain);
+            return inverseHyperbolicSineInterp (inputSample, channel, sat);
 
         case Type::interpolatedHyperbolicTangent:
             return interpolatedHyperbolicTangent (inputSample * gain, channel)
