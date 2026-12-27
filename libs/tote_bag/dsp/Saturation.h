@@ -96,12 +96,6 @@ private:
     {
         if constexpr (std::is_same<SaturationType, inverseHyperbolicSineTag>::value)
         {
-            // Tolerance determined by eyballing graphs in desmos
-            constexpr auto tolerance = static_cast<FloatType> (1.02);
-            if (inputGain <= tolerance)
-            {
-                return static_cast<FloatType> (1.0) / inputGain;
-            }
             return static_cast<FloatType> (1.0) / std::asinh (inputGain);
         }
         else if constexpr (std::is_same<SaturationType, hyperbolicTangentTag>::value)

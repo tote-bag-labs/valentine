@@ -87,8 +87,7 @@ TEST_CASE ("The first sample after a saturator reset does not spike", "[saturati
     REQUIRE (std::abs (buffer.getSample (0, 0)) <= inputLevel);
 }
 
-TEST_CASE ("A small change of saturation makes a small change of level",
-           "[saturation][!shouldfail]")
+TEST_CASE ("A small change of saturation makes a small change of level", "[saturation]")
 {
     constexpr auto inputLevel = 0.5f;
     constexpr auto saturationStep = 0.01f;
