@@ -350,6 +350,39 @@ TEST_CASE ("The wet and the dry signal arrive after the reported latency", "[pro
              < largestDelayError);
 }
 
+/** Returns the level of a sine below the compressor's threshold after the processor, relative
+    to its level before, in the last half second. Saturate is off. */
+static float measureLevelChangeInDecibels (float mix, double frequency)
+{
+    constexpr auto levelBelowThreshold = 0.01f;
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::dryWet, mix);
+    setParameter (processor, VParameter::saturateEnable, 0.0f);
+    prepareProcessor (processor);
+
+    const auto input = makeSineSignal (frequency, levelBelowThreshold, 1.0);
+    auto output = input;
+    processInBlocks (processor, output);
+
+    const auto analysisStart = input.getNumSamples() - analysisLength;
+    const auto inputLevel = input.getRMSLevel (0, analysisStart, analysisLength);
+    const auto outputLevel = output.getRMSLevel (0, analysisStart, analysisLength);
+
+    return juce::Decibels::gainToDecibels (outputLevel / inputLevel);
+}
+
+TEST_CASE ("A quiet sine keeps its level up to 18 kHz", "[processor][!shouldfail]")
+{
+    constexpr auto largestLevelChangeInDecibels = 0.1f;
+    constexpr auto mix = 100.0f;
+    const auto frequency = GENERATE (1000.0, 10000.0, 15000.0, 18000.0);
+    CAPTURE (mix, frequency);
+
+    REQUIRE (std::abs (measureLevelChangeInDecibels (mix, frequency))
+             < largestLevelChangeInDecibels);
+}
+
 TEST_CASE ("Every parameter changes the sound during playback", "[processor]")
 {
     constexpr auto loudLevel = 0.5f;
