@@ -31,13 +31,10 @@ void EnvelopeDetector::reset()
 
 void EnvelopeDetector::setSampleRate (double inSampleRate)
 {
-    if (sampleRate.get() != inSampleRate)
-    {
-        sampleRate.set (inSampleRate);
+    sampleRate.set (inSampleRate);
 
-        setTimeConstant (msAttack.get(), true);
-        setTimeConstant (msRelease.get(), false);
-    }
+    setTimeConstant (msAttack.get(), true);
+    setTimeConstant (msRelease.get(), false);
 }
 
 void EnvelopeDetector::setTimeConstant (double inTime, bool attack)
