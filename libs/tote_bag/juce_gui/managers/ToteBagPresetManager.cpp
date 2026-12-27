@@ -38,14 +38,20 @@ void ToteBagPresetManager::savePresetToFile()
                                            + static_cast<std::string> (directorySeparator)
                                            + currentPresetName;
 
-    juce::FileChooser chooser ("Save a file: ",
-                               juce::File (currentPresetPath),
-                               static_cast<std::string> (presetFileExtensionWildcard));
+    fileChooser = std::make_unique<juce::FileChooser> (
+        "Save a file: ",
+        juce::File (currentPresetPath),
+        static_cast<std::string> (presetFileExtensionWildcard));
 
-    if (chooser.browseForFileToSave (true))
-    {
-        savePreset (chooser.getResult());
-    }
+    fileChooser->launchAsync (juce::FileBrowserComponent::saveMode
+                                  | juce::FileBrowserComponent::canSelectFiles
+                                  | juce::FileBrowserComponent::warnAboutOverwriting,
+                              [this] (const juce::FileChooser& chooser) {
+                                  if (chooser.getResult() != juce::File())
+                                  {
+                                      savePreset (chooser.getResult());
+                                  }
+                              });
 }
 
 void ToteBagPresetManager::loadPresetFromFile()
@@ -54,15 +60,19 @@ void ToteBagPresetManager::loadPresetFromFile()
 
     if (currentPresetDirectory.isNotEmpty())
     {
-        juce::FileChooser chooser (
+        fileChooser = std::make_unique<juce::FileChooser> (
             "Load a file: ",
             juce::File (currentPresetDirectory),
             static_cast<std::string> (presetFileExtensionWildcard));
 
-        if (chooser.browseForFileToOpen())
-        {
-            loadPreset (chooser.getResult());
-        }
+        fileChooser->launchAsync (juce::FileBrowserComponent::openMode
+                                      | juce::FileBrowserComponent::canSelectFiles,
+                                  [this] (const juce::FileChooser& chooser) {
+                                      if (chooser.getResult() != juce::File())
+                                      {
+                                          loadPreset (chooser.getResult());
+                                      }
+                                  });
     }
 }
 

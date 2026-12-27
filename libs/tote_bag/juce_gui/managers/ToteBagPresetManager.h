@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include <juce_core/juce_core.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 namespace
 {
@@ -40,10 +40,10 @@ public:
     /** Returns the number of presets loaded to the local presets array */
     const int getNumberOfPresets();
 
-    /** Opens a modal window and saves preset to the selected location */
+    /** Opens a dialog and saves preset to the selected location */
     void savePresetToFile();
 
-    /** Opens a modal window and loads preset from the selected location */
+    /** Opens a dialog and loads preset from the selected location */
     void loadPresetFromFile();
 
     void savePreset (juce::File presetFile);
@@ -85,6 +85,8 @@ private:
     juce::AudioProcessor* processor;
 
     PresetSavedCallback onPresetSaved;
+
+    std::unique_ptr<juce::FileChooser> fileChooser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ToteBagPresetManager)
 };
