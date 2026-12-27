@@ -59,12 +59,20 @@ TEST_CASE ("Moving Ratio does not click", "[processor]")
 {
     constexpr auto inputLevel = 0.5f;
 
+    using RatioChange = std::pair<float, float>;
+    const auto [ratioBefore, ratioAfter] =
+        GENERATE (RatioChange {4.0f, kRatioMin},
+                  RatioChange {kRatioParameterMax, kRatioMin},
+                  RatioChange {kRatioMin, kRatioParameterMax});
+    CAPTURE (ratioBefore, ratioAfter);
+
     ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::ratio, ratioBefore);
     prepareProcessor (processor);
 
     const auto signal = makeConstantSignal (inputLevel, 2.0);
     const auto largestRatioStep =
-        largestStepAfterChange (processor, VParameter::ratio, 1.0f, signal);
+        largestStepAfterChange (processor, VParameter::ratio, ratioAfter, signal);
 
     REQUIRE (largestRatioStep < largestInaudibleStep);
 }
