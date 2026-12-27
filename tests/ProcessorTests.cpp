@@ -69,7 +69,7 @@ TEST_CASE ("Moving Ratio does not click", "[processor]")
     REQUIRE (largestRatioStep < largestInaudibleStep);
 }
 
-TEST_CASE ("Switching Saturate does not click", "[processor][!shouldfail]")
+TEST_CASE ("Switching Saturate does not click", "[processor]")
 {
     constexpr auto inputLevel = 0.5f;
     const auto valueAfterSwitch = GENERATE (0.0f, 1.0f);

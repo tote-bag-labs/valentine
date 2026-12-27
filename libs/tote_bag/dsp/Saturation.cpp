@@ -25,9 +25,16 @@ void Saturation::setParams (float inSaturation)
     smoothedSat.setTargetValue (inSaturation);
 }
 
+void Saturation::setEnabled (bool shouldBeEnabled)
+{
+    isEnabled = shouldBeEnabled;
+    saturatedAmount.setTargetValue (isEnabled ? 1.0f : 0.0f);
+}
+
 void Saturation::reset (double sampleRate)
 {
     smoothedSat.reset (sampleRate, gainRampSec);
+    saturatedAmount.reset (sampleRate, gainRampSec);
     clearBuffers();
 }
 
@@ -159,12 +166,18 @@ inline float Saturation::processSample (float inputSample, size_t channel, float
 
 void Saturation::processBlock (juce::dsp::AudioBlock<float>& inAudio)
 {
+    if (!isEnabled && !saturatedAmount.isSmoothing())
+    {
+        return;
+    }
+
     auto numChannels = inAudio.getNumChannels();
     auto samplesPerBlock = inAudio.getNumSamples();
 
     for (size_t i = 0; i < samplesPerBlock; ++i)
     {
         const auto saturation = smoothedSat.getNextValue();
+        const auto currentAmount = saturatedAmount.getNextValue();
 
         for (size_t j = 0; j < numChannels; ++j)
         {
@@ -173,7 +186,7 @@ void Saturation::processBlock (juce::dsp::AudioBlock<float>& inAudio)
 
             auto y = processSample (x, j, saturation);
 
-            input[i] = y;
+            input[i] = currentAmount * y + (1.0f - currentAmount) * x;
         }
     }
 }

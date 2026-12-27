@@ -409,10 +409,7 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer,
 
     ffCompressor->process (highSampleRateBlock);
 
-    if (isSaturateOn)
-    {
-        saturator->processBlock (highSampleRateBlock);
-    }
+    saturator->processBlock (highSampleRateBlock);
 
     if (isClipOn)
     {
@@ -558,6 +555,7 @@ void ValentineAudioProcessor::updateParameters()
     isCrushOn = isParameterOn (VParameter::crushEnable);
     isClipOn = isParameterOn (VParameter::outputClipEnable);
     isSaturateOn = isParameterOn (VParameter::saturateEnable);
+    saturator->setEnabled (isSaturateOn);
 }
 
 //==============================================================================
