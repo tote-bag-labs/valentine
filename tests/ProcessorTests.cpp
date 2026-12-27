@@ -106,7 +106,7 @@ TEST_CASE ("Bypassing in the host does not click", "[processor]")
              < largestInaudibleStep);
 }
 
-TEST_CASE ("Leaving bypass plays no old audio", "[processor][!shouldfail]")
+TEST_CASE ("Leaving bypass plays no old audio", "[processor]")
 {
     ValentineAudioProcessor processor;
     prepareProcessor (processor);

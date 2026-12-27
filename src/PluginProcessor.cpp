@@ -280,12 +280,17 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 
 void ValentineAudioProcessor::reset()
 {
+    resetProcessedSignal();
+    cleanDelayLine.reset();
+}
+
+void ValentineAudioProcessor::resetProcessedSignal()
+{
     oversampler->reset();
     ffCompressor->reset();
     saturator->clearBuffers();
     boundedSaturator->clearBuffers();
     processedDelayLine.reset();
-    cleanDelayLine.reset();
 }
 
 void ValentineAudioProcessor::releaseResources()
@@ -476,6 +481,11 @@ void ValentineAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& bu
 
 void ValentineAudioProcessor::setBypassed (bool shouldBeBypassed)
 {
+    if (isFullyBypassed() && !shouldBeBypassed)
+    {
+        resetProcessedSignal();
+    }
+
     isBypassed = shouldBeBypassed;
     activeAmount.setTargetValue (isBypassed ? 0.0f : 1.0f);
 }

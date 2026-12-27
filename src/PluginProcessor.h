@@ -119,6 +119,8 @@ private:
      */
     void updateParameters();
 
+    void resetProcessedSignal();
+
     /** Fades between the processed and the dry signal when bypass changes. */
     void processWithBypass (juce::AudioBuffer<float>& buffer, bool shouldBeBypassed);
 
