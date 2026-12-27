@@ -81,6 +81,33 @@ TEST_CASE ("Playback starts at the set gains", "[processor]")
     REQUIRE (signal.getMagnitude (0, signal.getNumSamples()) < inputLevel / 2.0f);
 }
 
+TEST_CASE ("Moving Saturate ramps over five milliseconds", "[processor][!shouldfail]")
+{
+    constexpr auto inputLevel = 0.05f;
+    constexpr auto smallestUnfinishedDifference = 0.003f;
+    constexpr auto largestFinishedDifference = 0.001f;
+
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+    auto settlingSignal = makeConstantSignal (inputLevel, 1.0);
+    processInBlocks (processor, settlingSignal);
+
+    setParameter (processor, VParameter::saturation, 10.0f);
+    auto signal = makeConstantSignal (inputLevel, 0.1);
+    processInBlocks (processor, signal);
+
+    const auto getLevelAfter = [&] (double seconds) {
+        const auto samplesIntoRamp = juce::roundToInt (seconds * testSampleRate);
+        return signal.getSample (0, processor.getLatencySamples() + samplesIntoRamp);
+    };
+    const auto unfinishedLevel = getLevelAfter (0.004);
+    const auto finishedLevel = getLevelAfter (0.005);
+    const auto finalLevel = getLastSample (signal);
+
+    REQUIRE (std::abs (finalLevel - unfinishedLevel) > smallestUnfinishedDifference);
+    REQUIRE (std::abs (finalLevel - finishedLevel) < largestFinishedDifference);
+}
+
 TEST_CASE ("Every parameter changes the sound during playback", "[processor]")
 {
     constexpr auto loudLevel = 0.5f;
