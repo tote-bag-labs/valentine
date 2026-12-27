@@ -11,7 +11,6 @@
 #include "LookAndFeel.h"
 #include "LookAndFeelConstants.h"
 
-#include "tote_bag/juce_gui/components/widgets/FlatTextButton.h"
 #include "tote_bag/juce_gui/components/widgets/tbl_ToggleButton.h"
 
 #if JUCE_ENABLE_LIVE_CONSTANT_EDITOR
@@ -249,54 +248,6 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g,
 
     g.setColour (tote_bag::colours::plainBlack);
     g.drawRoundedRectangle (buttonArea.toFloat(), cornerSize, 1);
-}
-
-void LookAndFeel::drawFlatButtonBackground (juce::Graphics& g,
-                                            tote_bag::FlatTextButton& button,
-                                            const juce::Colour& backgroundColour,
-                                            bool shouldDrawButtonAsHighlighted,
-                                            bool shouldDrawButtonAsDown)
-{
-    auto bounds = button.getLocalBounds().toFloat();
-
-    auto r = juce::jmin (bounds.getWidth(), bounds.getHeight());
-    auto cornerSize = r * .5f;
-
-    auto baseColour =
-        backgroundColour
-            .withMultipliedSaturation (button.hasKeyboardFocus (true) ? 1.3f : 0.9f)
-            .withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f);
-
-    if (shouldDrawButtonAsDown || shouldDrawButtonAsHighlighted)
-        baseColour = baseColour.contrasting (shouldDrawButtonAsDown ? 0.2f : 0.05f);
-
-    g.setColour (baseColour);
-
-    auto flatOnLeft = button.isConnectedOnLeft();
-    auto flatOnRight = button.isConnectedOnRight();
-    auto flatOnTop = button.isConnectedOnTop();
-    auto flatOnBottom = button.isConnectedOnBottom();
-
-    if (flatOnLeft || flatOnRight || flatOnTop || flatOnBottom)
-    {
-        juce::Path path;
-        path.addRoundedRectangle (bounds.getX(),
-                                  bounds.getY(),
-                                  bounds.getWidth(),
-                                  bounds.getHeight(),
-                                  cornerSize,
-                                  cornerSize,
-                                  !(flatOnLeft || flatOnTop),
-                                  !(flatOnRight || flatOnTop),
-                                  !(flatOnLeft || flatOnBottom),
-                                  !(flatOnRight || flatOnBottom));
-
-        g.fillPath (path);
-    }
-    else
-    {
-        g.fillRoundedRectangle (bounds, cornerSize);
-    }
 }
 
 void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool)

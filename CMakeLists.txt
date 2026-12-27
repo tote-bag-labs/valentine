@@ -127,16 +127,10 @@ set(SourceFiles
     libs/tote_bag/juce_gui/components/panels/PresetPanel.cpp
     libs/tote_bag/juce_gui/components/panels/VerticalMeterPanel.cpp
 
-    libs/tote_bag/juce_gui/components/widgets/DrawableParameterButton.h
-    libs/tote_bag/juce_gui/components/widgets/FlatTextButton.h
-    libs/tote_bag/juce_gui/components/widgets/FlatTextChooser.h
     libs/tote_bag/juce_gui/components/widgets/LabelSlider.h
     libs/tote_bag/juce_gui/components/widgets/ParameterSlider.h
     libs/tote_bag/juce_gui/components/widgets/ParameterTextButton.h
     libs/tote_bag/juce_gui/components/widgets/tbl_ToggleButton.h
-    libs/tote_bag/juce_gui/components/widgets/DrawableParameterButton.cpp
-    libs/tote_bag/juce_gui/components/widgets/FlatTextButton.cpp
-    libs/tote_bag/juce_gui/components/widgets/FlatTextChooser.cpp
     libs/tote_bag/juce_gui/components/widgets/LabelSlider.cpp
     libs/tote_bag/juce_gui/components/widgets/ParameterSlider.cpp
     libs/tote_bag/juce_gui/components/widgets/ParameterTextButton.cpp
@@ -148,9 +142,7 @@ set(SourceFiles
     libs/tote_bag/juce_gui/lookandfeel/LookAndFeel.cpp
 
     libs/tote_bag/juce_gui/managers/ToteBagPresetManager.h
-    libs/tote_bag/juce_gui/managers/RadioButtonGroupManager.h
     libs/tote_bag/juce_gui/managers/ToteBagPresetManager.cpp
-    libs/tote_bag/juce_gui/managers/RadioButtonGroupManager.cpp
 
     libs/tote_bag/juce_gui/utilities/GraphicsUtilities.h
     libs/tote_bag/juce_gui/utilities/GraphicsUtilities.cpp

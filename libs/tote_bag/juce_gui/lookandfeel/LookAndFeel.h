@@ -18,8 +18,6 @@
 namespace tote_bag
 {
 
-class FlatTextButton;
-
 class LookAndFeel : public juce::LookAndFeel_V4,
                     public FFAU::LevelMeter::LookAndFeelMethods
 {
@@ -59,12 +57,6 @@ public:
                                const juce::Colour& backgroundColour,
                                bool,
                                bool shouldDrawButtonAsDown) override;
-
-    void drawFlatButtonBackground (juce::Graphics& g,
-                                   tote_bag::FlatTextButton& button,
-                                   const juce::Colour& backgroundColour,
-                                   bool,
-                                   bool isButtonDown);
 
     void drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool) override;
 
