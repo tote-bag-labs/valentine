@@ -3,6 +3,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <utility>
+
 constexpr auto largestInaudibleStep = 0.01f;
 
 TEST_CASE ("Moving Mix does not click", "[processor]")
@@ -59,4 +61,44 @@ TEST_CASE ("Playback starts at the set Mix", "[processor]")
     const auto lastSample = getLastSample (signal);
 
     REQUIRE (lastSample < inputLevel / 2.0f);
+}
+
+TEST_CASE ("Every parameter changes the sound during playback", "[processor]")
+{
+    constexpr auto loudLevel = 0.5f;
+    constexpr auto quietLevel = 0.1f;
+    constexpr auto crushOn = 1.0f;
+
+    using ParameterChange = std::pair<VParameter, float>;
+    const auto [parameter, value] =
+        GENERATE (ParameterChange {VParameter::bitCrush, 10.0f},
+                  ParameterChange {VParameter::crushEnable, 0.0f},
+                  ParameterChange {VParameter::inputGain, 12.0f},
+                  ParameterChange {VParameter::saturation, 10.0f},
+                  ParameterChange {VParameter::saturateEnable, 0.0f},
+                  ParameterChange {VParameter::ratio, 20.0f},
+                  ParameterChange {VParameter::attack, 50.0f},
+                  ParameterChange {VParameter::release, 10.0f},
+                  ParameterChange {VParameter::makeupGain, 12.0f},
+                  ParameterChange {VParameter::dryWet, 0.0f},
+                  ParameterChange {VParameter::bypass, 1.0f},
+                  ParameterChange {VParameter::outputClipEnable, 0.0f});
+    CAPTURE (tote_bag::valentine::parameterID (parameter));
+
+    const auto render = [] (VParameter changedParameter, float newValue) {
+        ValentineAudioProcessor processor;
+        setParameter (processor, VParameter::crushEnable, crushOn);
+        prepareProcessor (processor);
+        setParameter (processor, changedParameter, newValue);
+
+        auto loudSignal = makeConstantSignal (loudLevel, 0.1);
+        processInBlocks (processor, loudSignal);
+        auto quietSignal = makeConstantSignal (quietLevel, 0.1);
+        processInBlocks (processor, quietSignal);
+
+        return quietSignal;
+    };
+    const auto unchangedSignal = render (VParameter::crushEnable, crushOn);
+
+    REQUIRE (render (parameter, value) != unchangedSignal);
 }
