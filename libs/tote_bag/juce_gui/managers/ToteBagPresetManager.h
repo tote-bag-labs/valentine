@@ -66,8 +66,6 @@ public:
     /** Returns the name of the currently loaded preset */
     const juce::String getCurrentPresetName();
 
-    int getCurrentPresetIndex();
-
     /** Allows caller to set the name of the currently loaded preset. used to facilitate state restore */
     void setLastChosenPresetName (juce::String newPresetName);
 
@@ -84,11 +82,8 @@ private:
     /** Iterates over the preset directory and adds the files to localPresets  */
     void updatePresetList();
 
-    int findPresetIndex (const juce::String& presetName);
-
     juce::File presetDirectory;
     juce::String currentPresetName {"Untitled"};
-    int mCurrentPresetIndex {0};
     juce::Array<juce::String> presetList;
 
     juce::AudioProcessor* processor;

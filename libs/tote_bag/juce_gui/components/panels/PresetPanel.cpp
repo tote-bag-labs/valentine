@@ -250,8 +250,6 @@ void PresetPanel::setupPresetDisplay()
     addAndMakeVisible (mPresetDisplay);
     mPresetDisplay.onChange = [this]() { handlePresetDisplaySelection(); };
     mPresetDisplay.setText (currentPresetName, juce::dontSendNotification);
-    mPresetDisplay.setSelectedItemIndex (presetManager.getCurrentPresetIndex(),
-                                         juce::dontSendNotification);
 
     updatePresetDisplay();
 }

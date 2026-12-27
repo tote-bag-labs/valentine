@@ -219,7 +219,7 @@ TEST_CASE_METHOD (PresetFixture,
 
 TEST_CASE_METHOD (PresetFixture,
                   "Next and Previous count from the current preset",
-                  "[presets][!shouldfail]")
+                  "[presets]")
 {
     saveThreePresets();
 
