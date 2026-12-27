@@ -668,7 +668,7 @@ void ValentineAudioProcessor::initializeDSP()
     oversampler =
         std::make_unique<Oversampling> (2,
                                         detail::kOversampleFactor,
-                                        Oversampling::filterHalfBandPolyphaseIIR);
+                                        Oversampling::filterHalfBandFIREquiripple);
     simpleZOH = std::make_unique<SimpleZOH>();
     bitCrush = std::make_unique<Bitcrusher>();
 }

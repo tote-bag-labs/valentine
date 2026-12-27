@@ -372,7 +372,7 @@ static float measureLevelChangeInDecibels (float mix, double frequency)
     return juce::Decibels::gainToDecibels (outputLevel / inputLevel);
 }
 
-TEST_CASE ("A quiet sine keeps its level up to 18 kHz", "[processor][!shouldfail]")
+TEST_CASE ("A quiet sine keeps its level up to 18 kHz", "[processor]")
 {
     constexpr auto largestLevelChangeInDecibels = 0.1f;
     const auto mix = GENERATE (50.0f, 100.0f);
