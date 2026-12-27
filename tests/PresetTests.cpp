@@ -309,3 +309,31 @@ TEST_CASE_METHOD (PresetFixture, "Restoring a session restores Bypass", "[preset
 
     REQUIRE_THAT (getParameter (VParameter::bypass), WithinRel (bypassOn));
 }
+
+TEST_CASE_METHOD (PresetFixture,
+                  "Restoring a non-finite value gives the parameter's default",
+                  "[presets][!shouldfail]")
+{
+    constexpr auto currentRatio = 10.0f;
+    const auto defaultRatio =
+        FFCompParameterDefaults[getParameterIndex (VParameter::ratio)];
+    const auto* nonFiniteValue = GENERATE ("nan", "inf", "-inf");
+    CAPTURE (nonFiniteValue);
+    setParameter (processor, VParameter::ratio, currentRatio);
+
+    juce::MemoryBlock session;
+    processor.getStateInformation (session);
+    const auto state =
+        juce::AudioProcessor::getXmlFromBinary (session.getData(),
+                                                static_cast<int> (session.getSize()));
+    auto* savedParameter =
+        state->getChildByAttribute ("id",
+                                    tote_bag::valentine::parameterID (VParameter::ratio));
+    REQUIRE (savedParameter != nullptr);
+    savedParameter->setAttribute ("value", nonFiniteValue);
+    juce::AudioProcessor::copyXmlToBinary (*state, session);
+
+    restoreSession (session);
+
+    REQUIRE_THAT (getParameter (VParameter::ratio), WithinRel (defaultRatio));
+}
