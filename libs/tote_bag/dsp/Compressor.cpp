@@ -107,7 +107,7 @@ inline float Compressor::calculateGain (float inputSample)
             cvOutput = inputSample;
         }
 
-        else if (abs (doubleOvershoot) <= W)
+        else if (std::abs (doubleOvershoot) <= W)
         {
             cvOutput =
                 inputSample
@@ -142,7 +142,8 @@ void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
     auto sidechain = analysisSignal.getWritePointer (0);
     for (size_t sample = 0; sample < numSamples; sample++)
     {
-        auto controlVoltage = juce::Decibels::gainToDecibels (abs (sidechain[sample]));
+        auto controlVoltage =
+            juce::Decibels::gainToDecibels (std::abs (sidechain[sample]));
         // TODO: level detector methods should be float or templated
         controlVoltage = static_cast<float> (
             levelDetector.processSampleDecoupledBranched (controlVoltage));

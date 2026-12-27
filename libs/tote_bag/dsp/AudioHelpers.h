@@ -28,7 +28,7 @@ inline float linearInterp (float x1, float x2, float frac)
 template <typename T>
 inline void checkUnderflow (T& x)
 {
-    if (abs (x) < std::numeric_limits<T>::epsilon())
+    if (std::abs (x) < std::numeric_limits<T>::epsilon())
         x = 0.0f;
 }
 
@@ -58,7 +58,7 @@ template <typename FloatType>
 FloatType max (FloatType x, FloatType y)
 {
     x -= y;
-    x += abs (x);
+    x += std::abs (x);
     x *= 0.5;
     x += y;
     return (x);
@@ -68,7 +68,7 @@ template <typename FloatType>
 FloatType min (FloatType x, FloatType y)
 {
     x = y - x;
-    x += abs (x);
+    x += std::abs (x);
     x *= 0.5;
     x = y - x;
     return (x);
@@ -80,8 +80,8 @@ FloatType min (FloatType x, FloatType y)
 template <typename FloatType>
 FloatType fastClip (FloatType x, FloatType minimumValue, FloatType maximumValue)
 {
-    const FloatType x1 = abs (x - minimumValue);
-    const FloatType x2 = abs (x - maximumValue);
+    const FloatType x1 = std::abs (x - minimumValue);
+    const FloatType x2 = std::abs (x - maximumValue);
     x = x1 + (minimumValue + maximumValue);
     x -= x2;
     x *= 0.5;

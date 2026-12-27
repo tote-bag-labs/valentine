@@ -52,7 +52,7 @@ inline float Saturation::calcGain (float inputSample, float sat)
 {
     return ((inputSample >= 0.0f && asymmetry > 0.0f)
             || (inputSample < 0.0f && asymmetry < 0.0f))
-               ? sat * (1.0f + 4.0f * abs (asymmetry))
+               ? sat * (1.0f + 4.0f * std::abs (asymmetry))
                : sat;
 }
 
@@ -69,7 +69,7 @@ inline float Saturation::inverseHyperbolicSineInterp (float x, size_t channel)
 
     auto antiDeriv = invHypeSineAntiDeriv (x);
     auto output = 0.0f;
-    if (abs (diff) < 1.0e-4f)
+    if (std::abs (diff) < 1.0e-4f)
     {
         auto input = (x + stateSample) / 2.f;
         output = std::asinh (input);
@@ -110,7 +110,7 @@ inline float Saturation::interpolatedHyperbolicTangent (float x, size_t channel)
     auto output = 0.0f;
     auto antiDeriv = hyperTanFirstAntiDeriv (x);
 
-    if (abs (diff) < 1.0e-6f)
+    if (std::abs (diff) < 1.0e-6f)
     {
         auto input = (x + stateSample) / 2.f;
         output = std::tanh (input);
