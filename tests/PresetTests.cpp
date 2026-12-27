@@ -87,3 +87,13 @@ TEST_CASE_METHOD (PresetFixture,
     REQUIRE (presetManager.getNumberOfPresets() == 0);
 }
 #endif
+
+TEST_CASE_METHOD (PresetFixture,
+                  "Saving adds the preset extension to the chosen name",
+                  "[presets][!shouldfail]")
+{
+    presetManager.savePreset (presetDirectory.getFile ("Vox 1.5"));
+
+    CHECK (presetDirectory.getFile ("Vox 1.5.tbp").existsAsFile());
+    CHECK (getCurrentPresetName() == "Vox 1.5");
+}
