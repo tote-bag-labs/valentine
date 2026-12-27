@@ -60,6 +60,15 @@ add_subdirectory(libs/JUCE)
 # Also using Foley's Finest meters
 juce_add_module(libs/ff_meters)
 
+# Windows installs plugins in a folder that needs administrator rights
+if(WIN32)
+  set(COPY_PLUGIN_AFTER_BUILD_DEFAULT OFF)
+else()
+  set(COPY_PLUGIN_AFTER_BUILD_DEFAULT ON)
+endif()
+option(COPY_PLUGIN_AFTER_BUILD "Copy the plugin to the system plugin folder after building"
+       ${COPY_PLUGIN_AFTER_BUILD_DEFAULT})
+
 # Check the readme at `docs/CMake API.md` in the JUCE repo for full config
 juce_add_plugin("${PROJECT_NAME}"
     # VERSION ...                               # Set this if the plugin version is different to the project version
@@ -72,7 +81,7 @@ juce_add_plugin("${PROJECT_NAME}"
     # NEEDS_MIDI_OUTPUT FALSE              # Does the plugin need midi output?
     # IS_MIDI_EFFECT FALSE                 # Is this plugin a MIDI effect?
     # EDITOR_WANTS_KEYBOARD_FOCUS FALSE    # Does the editor need keyboard focus?
-    COPY_PLUGIN_AFTER_BUILD TRUE # On MacOS, plugin will be copied to /Users/you/Library/Audio/Plug-Ins/
+    COPY_PLUGIN_AFTER_BUILD ${COPY_PLUGIN_AFTER_BUILD} # On MacOS, plugin will be copied to /Users/you/Library/Audio/Plug-Ins/
     PLUGIN_MANUFACTURER_CODE Valn               # This has to be one uppercase, rest lower for AU formats
     PLUGIN_CODE V001                            # A unique four-character plugin id with at least one upper-case character
     FORMATS "${FORMATS}"
