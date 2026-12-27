@@ -196,11 +196,20 @@ jobs:
 
     - name: Notarize and Staple (macOS)
       if: ${{ matrix.name == 'macOS' && env.HAS_SIGNING == 'true' }}
+      env:
+        STAPLE_ATTEMPTS: 5
+        STAPLE_RETRY_SECONDS: 30
       run: |
 
         codesign -s "${{ secrets.DEVELOPER_ID_APPLICATION}}" --timestamp -i com.ToteBagLabs.Valentine --force "${{ runner.temp }}/${{ env.OUTPUT_FILENAME }}.dmg"
         xcrun notarytool submit "${{ runner.temp }}/${{ env.OUTPUT_FILENAME }}.dmg" --apple-id ${{ secrets.NOTARIZATION_USERNAME }} --password ${{ secrets.NOTARIZATION_PASSWORD }} --team-id ${{ secrets.TEAM_ID }} --wait
-        xcrun stapler staple "${{ runner.temp }}/${{ env.OUTPUT_FILENAME }}.dmg"
+
+        for attempt in $(seq "$STAPLE_ATTEMPTS"); do
+          xcrun stapler staple "${{ runner.temp }}/${{ env.OUTPUT_FILENAME }}.dmg" && exit 0
+          echo "Stapling attempt $attempt of $STAPLE_ATTEMPTS failed"
+          sleep "$STAPLE_RETRY_SECONDS"
+        done
+        exit 1
 
     - name: Cleanup Keychain
       if: ${{ always() && matrix.name == 'macOS' && env.HAS_SIGNING == 'true' }}
