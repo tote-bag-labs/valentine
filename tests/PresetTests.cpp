@@ -216,3 +216,42 @@ TEST_CASE_METHOD (PresetFixture,
 
     REQUIRE (presetDisplay->getText().toStdString() == "Vox");
 }
+
+TEST_CASE_METHOD (PresetFixture,
+                  "Next and Previous count from the current preset",
+                  "[presets][!shouldfail]")
+{
+    saveThreePresets();
+
+    SECTION ("without a preset, Next loads the first and Previous the last")
+    {
+        ValentineAudioProcessor newProcessor;
+        auto& newPresetManager = newProcessor.getPresetManager();
+        newPresetManager.setPresetDirectory (presetDirectory.directory);
+
+        SECTION ("Next")
+        {
+            newPresetManager.loadNextPreset();
+            REQUIRE (newPresetManager.getCurrentPresetName().toStdString()
+                     == newPresetManager.getPresetName (0).toStdString());
+        }
+
+        SECTION ("Previous")
+        {
+            newPresetManager.loadPreviousPreset();
+            REQUIRE (newPresetManager.getCurrentPresetName().toStdString()
+                     == newPresetManager.getPresetName (2).toStdString());
+        }
+    }
+
+    SECTION ("a saved preset becomes the current one")
+    {
+        presetManager.loadPreset (0);
+        presetManager.savePreset (
+            presetDirectory.getFile (presetManager.getPresetName (1) + ".tbp"));
+
+        presetManager.loadNextPreset();
+
+        REQUIRE (getCurrentPresetName() == presetManager.getPresetName (2).toStdString());
+    }
+}
