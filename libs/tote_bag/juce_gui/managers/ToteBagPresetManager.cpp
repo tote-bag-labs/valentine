@@ -42,6 +42,23 @@ bool replaceFileContent (const juce::File& file, const juce::MemoryBlock& conten
     return writeContent (temporaryFile.getFile(), content)
            && temporaryFile.overwriteTargetFileWithTemporary();
 }
+
+juce::File withPresetExtension (const juce::File& file)
+{
+    const juce::String extension (static_cast<std::string> (presetFileExtension));
+
+    return file.hasFileExtension (extension)
+               ? file
+               : file.getSiblingFile (file.getFileName() + extension);
+}
+
+juce::File getFileToSaveTo (const juce::File& chosenFile)
+{
+    const auto presetFile = withPresetExtension (chosenFile);
+
+    // The dialog asked about replacing the chosen name, not the name with the extension.
+    return presetFile == chosenFile ? presetFile : presetFile.getNonexistentSibling();
+}
 }
 
 ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor)
@@ -66,9 +83,9 @@ void ToteBagPresetManager::savePresetToFile()
 {
     presetDirectory.createDirectory();
 
-    const juce::String currentPresetPath = presetDirectory.getFullPathName()
-                                           + static_cast<std::string> (directorySeparator)
-                                           + currentPresetName;
+    const juce::String currentPresetPath =
+        presetDirectory.getFullPathName() + static_cast<std::string> (directorySeparator)
+        + currentPresetName + static_cast<std::string> (presetFileExtension);
 
     fileChooser = std::make_unique<juce::FileChooser> (
         "Save a file: ",
@@ -193,8 +210,9 @@ void ToteBagPresetManager::createDefaultPreset()
     currentPresetName = "Untitled";
 }
 
-void ToteBagPresetManager::savePreset (juce::File presetFile)
+void ToteBagPresetManager::savePreset (juce::File chosenFile)
 {
+    const auto presetFile = getFileToSaveTo (chosenFile);
     const auto previousPresetName = currentPresetName;
 
     // the saved state includes the preset name

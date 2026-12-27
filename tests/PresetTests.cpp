@@ -90,10 +90,26 @@ TEST_CASE_METHOD (PresetFixture,
 
 TEST_CASE_METHOD (PresetFixture,
                   "Saving adds the preset extension to the chosen name",
-                  "[presets][!shouldfail]")
+                  "[presets]")
 {
     presetManager.savePreset (presetDirectory.getFile ("Vox 1.5"));
 
     CHECK (presetDirectory.getFile ("Vox 1.5.tbp").existsAsFile());
     CHECK (getCurrentPresetName() == "Vox 1.5");
+}
+
+TEST_CASE_METHOD (PresetFixture,
+                  "Adding the extension does not replace an existing preset",
+                  "[presets]")
+{
+    const auto existingPreset = presetDirectory.getFile ("Vox.tbp");
+    setParameter (processor, VParameter::dryWet, savedMix);
+    presetManager.savePreset (existingPreset);
+    setParameter (processor, VParameter::dryWet, changedMix);
+
+    presetManager.savePreset (presetDirectory.getFile ("Vox"));
+
+    CHECK (getCurrentPresetName() == "Vox(2)");
+    presetManager.loadPreset (existingPreset);
+    CHECK_THAT (getParameter (VParameter::dryWet), WithinRel (savedMix));
 }

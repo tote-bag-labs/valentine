@@ -46,7 +46,9 @@ public:
     /** Opens a dialog and loads preset from the selected location */
     void loadPresetFromFile();
 
-    void savePreset (juce::File presetFile);
+    /** Adds the preset extension if @p chosenFile lacks it. The added extension never
+        makes the save replace an existing preset. */
+    void savePreset (juce::File chosenFile);
 
     void loadPreset (juce::File presetToLoad);
 
