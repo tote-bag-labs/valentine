@@ -70,14 +70,12 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
     void initializeDSP();
 
-    /** Prepares an input buffer for processing, accounting for possible changes
-        to number of input or output channels, block size. Also delays the input buffer
-        by the latency reported by the oversampler.
+    /** Prepares an input buffer for processing by clearing output channels that have
+        no input. Also delays the input buffer by the latency reported by the oversampler.
      */
     void prepareInputBuffer (juce::AudioBuffer<float>& buffer,
                              const int numInputChannels,
-                             const int numOutputChannels,
-                             const int samplesPerBlock);
+                             const int numOutputChannels);
 
     /** Returns the saved GUI width. Used by Editor to decide what dimesions
         to use during construction.
@@ -115,6 +113,9 @@ public:
     }
 
 private:
+    /** Processes at most as many samples as processBuffer holds. */
+    void processChunk (juce::AudioBuffer<float>& buffer, bool isBypassed);
+
     ToteBagPresetManager presetManager;
 
     /** Finds and sets the correct processing delay for compensate for latency

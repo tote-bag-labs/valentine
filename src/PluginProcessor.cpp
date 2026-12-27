@@ -240,7 +240,10 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     const auto oversampleMultiplier =
         static_cast<int> (pow (2, detail::kOversampleFactor));
 
-    processBuffer.setSize (2, samplesPerBlock);
+    // Chunks of 0 samples would never reach the end of a block.
+    const auto maximumChunkLength = std::max (1, samplesPerBlock);
+
+    processBuffer.setSize (2, maximumChunkLength);
     processBuffer.clear();
 
     ffCompressor->setAttack (
@@ -248,11 +251,11 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     ffCompressor->setRelease (
         *treeState.getRawParameterValue (valentine::parameterID (VParameter::release)));
     ffCompressor->setSampleRate (sampleRate * oversampleMultiplier);
-    ffCompressor->reset (samplesPerBlock * oversampleMultiplier);
+    ffCompressor->reset (maximumChunkLength * oversampleMultiplier);
     ffCompressor->setOversampleMultiplier (oversampleMultiplier);
 
     oversampler->reset();
-    oversampler->initProcessing (static_cast<size_t> (samplesPerBlock));
+    oversampler->initProcessing (static_cast<size_t> (maximumChunkLength));
 
     saturator->reset (sampleRate);
     boundedSaturator->reset (sampleRate);
@@ -267,7 +270,7 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     dryWet.setCurrentAndTargetValue (mixPercent * .01f);
 
     const auto rmsWindow =
-        juce::roundToInt (detail::kRmsTime * 0.001f * sampleRate / samplesPerBlock);
+        juce::roundToInt (detail::kRmsTime * 0.001f * sampleRate / maximumChunkLength);
     inputMeterSource.resize (getTotalNumInputChannels(), rmsWindow);
 
     grMeterSource.resize (1, rmsWindow);
@@ -310,10 +313,12 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                             juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
-    auto totalNumInputChannels = getTotalNumInputChannels();
-    auto totalNumOutputChannels = getTotalNumOutputChannels();
-    auto bufferSize = buffer.getNumSamples();
-    auto currentSamplesPerBlock = bufferSize;
+
+    const auto numSamples = buffer.getNumSamples();
+    if (numSamples == 0)
+    {
+        return;
+    }
 
     if (latencyChanged.get())
     {
@@ -321,52 +326,80 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         latencyChanged.set (false);
     }
 
+    const auto isBypassed = bypassOn.get();
+    if (!isBypassed)
+    {
+        inputMeterSource.measureBlock (buffer);
+    }
+
+    // A block may be larger than announced to prepareToPlay(). In VST3, such a block
+    // overflows JUCE's ClientBufferMapperData before it gets here.
+    const auto maximumChunkLength = processBuffer.getNumSamples();
+    jassert (maximumChunkLength > 0);
+
+    for (int chunkStart = 0; chunkStart < numSamples; chunkStart += maximumChunkLength)
+    {
+        const auto chunkLength = std::min (maximumChunkLength, numSamples - chunkStart);
+        juce::AudioBuffer<float> chunk (buffer.getArrayOfWritePointers(),
+                                        buffer.getNumChannels(),
+                                        chunkStart,
+                                        chunkLength);
+        processChunk (chunk, isBypassed);
+    }
+
+    if (!isBypassed)
+    {
+        outputMeterSource.measureBlock (buffer);
+    }
+}
+
+void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer,
+                                            bool isBypassed)
+{
+    auto totalNumInputChannels = getTotalNumInputChannels();
+    auto totalNumOutputChannels = getTotalNumOutputChannels();
+    auto bufferSize = buffer.getNumSamples();
+    auto currentSamplesPerBlock = bufferSize;
+
     // We need to prepare the process buffer first. The input buffer is delayed to account for
     // oversampling latency. Copying into the process buffer after this, then, would undo the
     // purpose of the delay: maintaining phase coherence between processed and unprocessed
     // signals.
-    processBuffer.setSize (totalNumOutputChannels,
-                           currentSamplesPerBlock,
-                           true,
-                           true,
-                           true);
+    juce::AudioBuffer<float> processedChunk (processBuffer.getArrayOfWritePointers(),
+                                             totalNumOutputChannels,
+                                             currentSamplesPerBlock);
     for (auto channel = 0; channel < totalNumInputChannels; ++channel)
-        processBuffer.copyFrom (channel,
-                                0,
-                                buffer.getReadPointer (channel),
-                                buffer.getNumSamples());
+        processedChunk.copyFrom (channel,
+                                 0,
+                                 buffer.getReadPointer (channel),
+                                 buffer.getNumSamples());
 
-    prepareInputBuffer (buffer,
-                        totalNumInputChannels,
-                        totalNumOutputChannels,
-                        currentSamplesPerBlock);
+    prepareInputBuffer (buffer, totalNumInputChannels, totalNumOutputChannels);
 
-    if (bypassOn.get())
+    if (isBypassed)
     {
         return;
     }
 
-    inputMeterSource.measureBlock (buffer);
-
     // "Downsample" and Bitcrush processing
     if (crushOn.get())
     {
-        simpleZOH->processBlock (processBuffer,
+        simpleZOH->processBlock (processedChunk,
                                  currentSamplesPerBlock,
                                  totalNumOutputChannels);
 
-        bitCrush->processBlock (processBuffer,
+        bitCrush->processBlock (processedChunk,
                                 currentSamplesPerBlock,
                                 totalNumOutputChannels);
     }
 
     auto g = compressValue.get();
     for (int i = 0; i < totalNumOutputChannels; ++i)
-        processBuffer.applyGainRamp (i, 0, bufferSize, currentGain, g);
+        processedChunk.applyGainRamp (i, 0, bufferSize, currentGain, g);
     currentGain = g;
 
     // Upsample then do non-linear processing
-    juce::dsp::AudioBlock<float> processBlock (processBuffer);
+    juce::dsp::AudioBlock<float> processBlock (processedChunk);
     juce::dsp::AudioBlock<float> highSampleRateBlock =
         oversampler->processSamplesUp (processBlock);
 
@@ -416,7 +449,7 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     auto m = makeupValue.get();
     for (int i = 0; i < totalNumOutputChannels; ++i)
     {
-        processBuffer.applyGainRamp (i, 0, bufferSize, currentMakeup, m);
+        processedChunk.applyGainRamp (i, 0, bufferSize, currentMakeup, m);
     }
     currentMakeup = m;
 
@@ -428,7 +461,7 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
         for (int i = 0; i < totalNumOutputChannels; ++i)
         {
-            auto processed = processBuffer.getSample (i, j);
+            auto processed = processedChunk.getSample (i, j);
             auto unprocessed = buffer.getSample (i, j);
 
             buffer.setSample (i,
@@ -436,8 +469,6 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                               currentMix * processed + (1.0f - currentMix) * unprocessed);
         }
     }
-
-    outputMeterSource.measureBlock (buffer);
 }
 
 void ValentineAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer,
@@ -447,21 +478,14 @@ void ValentineAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& bu
 
     auto totalNumInputChannels = getTotalNumInputChannels();
     auto totalNumOutputChannels = getTotalNumOutputChannels();
-    auto currentSamplesPerBlock = buffer.getNumSamples();
 
-    prepareInputBuffer (buffer,
-                        totalNumInputChannels,
-                        totalNumOutputChannels,
-                        currentSamplesPerBlock);
+    prepareInputBuffer (buffer, totalNumInputChannels, totalNumOutputChannels);
 }
 
 void ValentineAudioProcessor::prepareInputBuffer (juce::AudioBuffer<float>& buffer,
                                                   const int numInputChannels,
-                                                  const int numOutputChannels,
-                                                  const int samplesPerBlock)
+                                                  const int numOutputChannels)
 {
-    buffer.setSize (numOutputChannels, samplesPerBlock, true, true, true);
-
     for (auto i = numInputChannels; i < numOutputChannels; ++i)
         buffer.clear (i, 0, buffer.getNumSamples());
 
