@@ -284,6 +284,7 @@ void ValentineAudioProcessor::reset()
 
 void ValentineAudioProcessor::resetProcessedSignal()
 {
+    simpleZOH->reset();
     oversampler->reset();
     ffCompressor->reset();
     saturator->clearBuffers();
@@ -407,6 +408,10 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
         bitCrush->processBlock (processedChunk,
                                 currentSamplesPerBlock,
                                 totalNumOutputChannels);
+    }
+    else
+    {
+        simpleZOH->reset();
     }
 
     auto g = compressValue;

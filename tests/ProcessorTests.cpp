@@ -56,7 +56,7 @@ TEST_CASE ("A block larger than prepared sounds the same as small blocks", "[pro
              == render (smallSamplesPerBlock, smallSamplesPerBlock));
 }
 
-TEST_CASE ("Crush sounds the same at any block size", "[processor][!shouldfail]")
+TEST_CASE ("Crush sounds the same at any block size", "[processor]")
 {
     constexpr auto sampleRate = 96000.0;
     constexpr auto inputLevel = 0.25f;
