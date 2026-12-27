@@ -2,7 +2,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <limits>
 #include <utility>
 
 constexpr auto largestInaudibleStep = 0.01f;
@@ -120,6 +122,41 @@ TEST_CASE ("Moving Saturate ramps over five milliseconds", "[processor]")
 
     REQUIRE (std::abs (finalLevel - unfinishedLevel) > smallestUnfinishedDifference);
     REQUIRE (std::abs (finalLevel - finishedLevel) < largestFinishedDifference);
+}
+
+TEST_CASE ("The output recovers from a bad input sample", "[processor][!shouldfail]")
+{
+    using FloatLimits = std::numeric_limits<float>;
+
+    constexpr auto inputLevel = 0.25f;
+    constexpr auto largestLevelError = 0.01f;
+    const auto badSample = GENERATE (FloatLimits::quiet_NaN(),
+                                     FloatLimits::infinity(),
+                                     1.0e30f,
+                                     1.0e38f,
+                                     FloatLimits::max());
+    const auto crushEnable = GENERATE (0.0f, 1.0f);
+    CAPTURE (badSample, crushEnable);
+
+    const auto getFinalLevel = [crushEnable] (float firstSample) {
+        ValentineAudioProcessor processor;
+        setParameter (processor, VParameter::crushEnable, crushEnable);
+        setParameter (processor, VParameter::inputGain, 48.0f);
+        setParameter (processor, VParameter::saturation, 10.0f);
+        setParameter (processor, VParameter::makeupGain, 21.0f);
+        prepareProcessor (processor);
+
+        auto signal = makeConstantSignal (inputLevel, 5.0);
+        signal.setSample (0, 0, firstSample);
+        processInBlocks (processor, signal);
+
+        return getLastSample (signal);
+    };
+
+    const auto undisturbedLevel = getFinalLevel (inputLevel);
+
+    REQUIRE_THAT (getFinalLevel (badSample),
+                  Catch::Matchers::WithinRel (undisturbedLevel, largestLevelError));
 }
 
 TEST_CASE ("Every parameter changes the sound during playback", "[processor]")
