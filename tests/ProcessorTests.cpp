@@ -56,6 +56,26 @@ TEST_CASE ("A block larger than prepared sounds the same as small blocks", "[pro
              == render (smallSamplesPerBlock, smallSamplesPerBlock));
 }
 
+TEST_CASE ("Crush sounds the same at any block size", "[processor][!shouldfail]")
+{
+    constexpr auto sampleRate = 96000.0;
+    constexpr auto inputLevel = 0.25f;
+    constexpr auto oddSamplesPerBlock = testSamplesPerBlock - 1;
+
+    const auto render = [] (int samplesPerBlock) {
+        ValentineAudioProcessor processor;
+        setParameter (processor, VParameter::crushEnable, 1.0f);
+        prepareProcessor (processor, sampleRate, testSamplesPerBlock);
+
+        auto signal = makeSineSignal (1000.0, inputLevel, 0.1, sampleRate);
+        processInBlocks (processor, signal, samplesPerBlock);
+
+        return signal;
+    };
+
+    REQUIRE (render (oddSamplesPerBlock) == render (testSamplesPerBlock));
+}
+
 TEST_CASE ("Moving Ratio does not click", "[processor]")
 {
     constexpr auto inputLevel = 0.5f;
