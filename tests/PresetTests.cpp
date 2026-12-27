@@ -155,3 +155,31 @@ TEST_CASE_METHOD (PresetFixture,
     CHECK (getCurrentPresetName() == "Vox");
     CHECK_THAT (getParameter (VParameter::dryWet), WithinRel (currentMix));
 }
+
+TEST_CASE_METHOD (PresetFixture,
+                  "Next and Previous step past a preset that cannot be loaded",
+                  "[presets][!shouldfail]")
+{
+    saveThreePresets();
+    const auto firstPreset = presetManager.getPresetName (0).toStdString();
+    const auto unloadablePreset = presetManager.getPresetName (1);
+    const auto lastPreset = presetManager.getPresetName (2).toStdString();
+    const auto unloadableFile = presetDirectory.getFile (unloadablePreset + ".tbp");
+
+    SECTION ("a corrupt file")
+    {
+        REQUIRE (unloadableFile.replaceWithText (corruptContent));
+    }
+
+    SECTION ("a deleted file")
+    {
+        REQUIRE (unloadableFile.deleteFile());
+    }
+
+    presetManager.loadPreset (0);
+    presetManager.loadNextPreset();
+    CHECK (getCurrentPresetName() == lastPreset);
+
+    presetManager.loadPreviousPreset();
+    CHECK (getCurrentPresetName() == firstPreset);
+}

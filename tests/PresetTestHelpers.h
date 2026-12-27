@@ -55,6 +55,19 @@ struct PresetFixture
         return presetManager.getCurrentPresetName().toStdString();
     }
 
+    void savePresets (std::initializer_list<const char*> fileNames)
+    {
+        for (const auto* fileName : fileNames)
+        {
+            presetManager.savePreset (presetDirectory.getFile (fileName));
+        }
+    }
+
+    void saveThreePresets()
+    {
+        savePresets ({"Bass.tbp", "Lead.tbp", "Vox.tbp"});
+    }
+
     TemporaryPresetDirectory presetDirectory;
     ValentineAudioProcessor processor;
     ToteBagPresetManager& presetManager = processor.getPresetManager();
