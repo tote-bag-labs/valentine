@@ -421,8 +421,7 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     currentMakeup = m;
 
     // Get and apply mix
-    auto mix = mixValue.get();
-    dryWet.setTargetValue (mix);
+    dryWet.setTargetValue (mixValue.get());
     for (int j = 0; j < currentSamplesPerBlock; ++j)
     {
         const auto currentMix = dryWet.getNextValue();
@@ -432,7 +431,9 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             auto processed = processBuffer.getSample (i, j);
             auto unprocessed = buffer.getSample (i, j);
 
-            buffer.setSample (i, j, mix * processed + (1.0f - currentMix) * unprocessed);
+            buffer.setSample (i,
+                              j,
+                              currentMix * processed + (1.0f - currentMix) * unprocessed);
         }
     }
 

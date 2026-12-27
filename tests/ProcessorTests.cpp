@@ -4,7 +4,7 @@
 
 constexpr auto largestInaudibleStep = 0.01f;
 
-TEST_CASE ("Moving Mix does not click", "[processor][!shouldfail]")
+TEST_CASE ("Moving Mix does not click", "[processor]")
 {
     constexpr auto inputLevel = 0.25f;
     constexpr auto outputGainDecibels = 12.0f;
