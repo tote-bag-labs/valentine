@@ -9,6 +9,14 @@
 
 constexpr auto largestInaudibleStep = 0.01f;
 
+static void playLoudSignal (ValentineAudioProcessor& processor)
+{
+    constexpr auto loudLevel = 0.9f;
+
+    auto signal = makeConstantSignal (loudLevel, 0.1);
+    processInBlocks (processor, signal);
+}
+
 TEST_CASE ("Moving Mix does not click", "[processor]")
 {
     constexpr auto inputLevel = 0.25f;
@@ -157,6 +165,20 @@ TEST_CASE ("The output recovers from a bad input sample", "[processor]")
 
     REQUIRE_THAT (getFinalLevel (badSample),
                   Catch::Matchers::WithinRel (undisturbedLevel, largestLevelError));
+}
+
+TEST_CASE ("A reset silences the audio that was playing", "[processor][!shouldfail]")
+{
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+    playLoudSignal (processor);
+    processor.reset();
+
+    const auto silence = makeConstantSignal (0.0f, 0.1);
+    auto output = silence;
+    processInBlocks (processor, output);
+
+    REQUIRE (output == silence);
 }
 
 TEST_CASE ("Every parameter changes the sound during playback", "[processor]")
