@@ -77,6 +77,31 @@ TEST_CASE ("Moving Ratio does not click", "[processor]")
     REQUIRE (largestRatioStep < largestInaudibleStep);
 }
 
+TEST_CASE ("Ratio at infinity holds the output level", "[processor][!shouldfail]")
+{
+    constexpr auto inputLevel = 1.0f;
+    constexpr auto louderInputLevel = 4.0f;
+    constexpr auto largestLevelChangeInDecibels = 0.1f;
+
+    const auto getSettledLevel = [] (float level) {
+        ValentineAudioProcessor processor;
+        setParameter (processor, VParameter::ratio, kRatioParameterMax);
+        setParameter (processor, VParameter::saturateEnable, 0.0f);
+        setParameter (processor, VParameter::outputClipEnable, 0.0f);
+        prepareProcessor (processor);
+
+        auto signal = makeConstantSignal (level, 1.0);
+        processInBlocks (processor, signal);
+
+        return getLastSample (signal);
+    };
+
+    const auto levelChange =
+        getSettledLevel (louderInputLevel) / getSettledLevel (inputLevel);
+
+    REQUIRE (juce::Decibels::gainToDecibels (levelChange) < largestLevelChangeInDecibels);
+}
+
 TEST_CASE ("Switching Saturate or Bypass does not click", "[processor]")
 {
     constexpr auto inputLevel = 0.5f;
