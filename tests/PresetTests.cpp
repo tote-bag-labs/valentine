@@ -284,9 +284,7 @@ TEST_CASE_METHOD (PresetFixture,
     REQUIRE (getCurrentPresetName() == "Lead");
 }
 
-TEST_CASE_METHOD (PresetFixture,
-                  "Loading a preset leaves Bypass alone",
-                  "[presets][!shouldfail]")
+TEST_CASE_METHOD (PresetFixture, "Loading a preset leaves Bypass alone", "[presets]")
 {
     const auto currentBypass = GENERATE (0.0f, 1.0f);
     const auto presetFile = presetDirectory.getFile ("Vox.tbp");
@@ -297,4 +295,17 @@ TEST_CASE_METHOD (PresetFixture,
     presetManager.loadPreset (presetFile);
 
     REQUIRE_THAT (getParameter (VParameter::bypass), WithinRel (currentBypass));
+}
+
+TEST_CASE_METHOD (PresetFixture, "Restoring a session restores Bypass", "[presets]")
+{
+    constexpr auto bypassOn = 1.0f;
+    juce::MemoryBlock session;
+    setParameter (processor, VParameter::bypass, bypassOn);
+    processor.getStateInformation (session);
+    setParameter (processor, VParameter::bypass, 0.0f);
+
+    restoreSession (session);
+
+    REQUIRE_THAT (getParameter (VParameter::bypass), WithinRel (bypassOn));
 }

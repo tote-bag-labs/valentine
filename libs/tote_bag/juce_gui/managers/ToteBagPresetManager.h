@@ -33,7 +33,8 @@ class ToteBagPresetManager
 public:
     using PresetSavedCallback = std::function<void()>;
 
-    ToteBagPresetManager (juce::AudioProcessor* inProcessor);
+    ToteBagPresetManager (juce::AudioProcessor* inProcessor,
+                          const juce::String& inBypassParameterId);
 
     void setPresetDirectory (const juce::File& newPresetDirectory);
 
@@ -86,6 +87,7 @@ private:
     juce::StringArray presetList;
 
     juce::AudioProcessor* processor;
+    const juce::String bypassParameterId;
 
     PresetSavedCallback onPresetSaved;
 

@@ -80,7 +80,7 @@ ValentineAudioProcessor::ValentineAudioProcessor()
     #endif
                           )
     , treeState (*this, nullptr, "PARAMETER", createParameterLayout())
-    , presetManager (this)
+    , presetManager (this, tote_bag::valentine::parameterID (VParameter::bypass))
     , processedDelayLine (32)
     , cleanDelayLine (32)
 #endif

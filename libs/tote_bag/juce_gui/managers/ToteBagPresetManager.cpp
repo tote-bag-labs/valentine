@@ -77,6 +77,20 @@ void setProcessorState (juce::AudioProcessor& processor, const juce::XmlElement&
     processor.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
 }
 
+void keepCurrentParameter (const juce::String& parameterId,
+                           const juce::XmlElement& currentState,
+                           juce::XmlElement& preset)
+{
+    const juce::StringRef idAttribute = "id";
+    const auto* currentParameter =
+        currentState.getChildByAttribute (idAttribute, parameterId);
+    jassert (currentParameter != nullptr);
+
+    preset.removeChildElement (preset.getChildByAttribute (idAttribute, parameterId),
+                               true);
+    preset.addChildElement (new juce::XmlElement (*currentParameter));
+}
+
 juce::File withPresetExtension (const juce::File& file)
 {
     const juce::String extension (static_cast<std::string> (presetFileExtension));
@@ -95,8 +109,10 @@ juce::File getFileToSaveTo (const juce::File& chosenFile)
 }
 }
 
-ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor)
+ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor,
+                                            const juce::String& inBypassParameterId)
     : processor (inProcessor)
+    , bypassParameterId (inBypassParameterId)
 {
     presetDirectory = juce::File (
         (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory))
@@ -168,6 +184,8 @@ bool ToteBagPresetManager::loadPreset (juce::File presetToLoad)
     {
         return false;
     }
+
+    keepCurrentParameter (bypassParameterId, *currentState, *preset);
 
     setProcessorState (*processor, *preset);
 

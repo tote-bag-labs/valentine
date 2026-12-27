@@ -50,6 +50,12 @@ struct PresetFixture
             ->load();
     }
 
+    void restoreSession (const juce::MemoryBlock& session)
+    {
+        processor.setStateInformation (session.getData(),
+                                       static_cast<int> (session.getSize()));
+    }
+
     static juce::ComboBox* findPresetDisplay (juce::Component& parent)
     {
         for (auto* child : parent.getChildren())
