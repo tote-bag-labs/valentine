@@ -677,14 +677,13 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 
 void ValentineAudioProcessor::updateLatencyCompensation (bool init)
 {
-    // First order ADAA
-    const float maximumSaturatorLatency = 0.5f;
-    const float maximumClipperLatency = 0.5f;
+    // First order ADAA delays by half a sample at the oversampled rate
+    const auto maximumSaturatorLatency =
+        0.5f / static_cast<float> (oversampler->getOversamplingFactor());
 
     overSamplingLatency = oversampler->getLatencyInSamples();
 
-    const auto maximumDelay =
-        overSamplingLatency + maximumSaturatorLatency + maximumClipperLatency;
+    const auto maximumDelay = overSamplingLatency + maximumSaturatorLatency;
     cleanBufferDelay = static_cast<int> (std::ceil (maximumDelay));
 
     const auto numOutputChannels = getTotalNumOutputChannels();
@@ -702,10 +701,8 @@ void ValentineAudioProcessor::updateLatencyCompensation (bool init)
         cleanDelayLine.prepare (delaySpec);
     }
 
-    const auto currentClipperLatency = isClipOn ? maximumClipperLatency : 0.0f;
     const auto currentSaturatorLatency = isSaturateOn ? maximumSaturatorLatency : 0.0f;
-    const auto currentDelay =
-        overSamplingLatency + currentSaturatorLatency + currentClipperLatency;
+    const auto currentDelay = overSamplingLatency + currentSaturatorLatency;
     const auto processBufferDelay = cleanBufferDelay - currentDelay;
 
     for (size_t channel = 0; channel < static_cast<size_t> (numOutputChannels); ++channel)

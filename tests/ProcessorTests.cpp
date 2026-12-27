@@ -324,8 +324,7 @@ static double measureDelay (const juce::AudioBuffer<float>& input,
     return std::arg (inputComponent / outputComponent) / phaseIncrement;
 }
 
-TEST_CASE ("The wet and the dry signal arrive after the reported latency",
-           "[processor][!shouldfail]")
+TEST_CASE ("The wet and the dry signal arrive after the reported latency", "[processor]")
 {
     constexpr auto frequency = 100.0;
     constexpr auto levelBelowThreshold = 0.05f;

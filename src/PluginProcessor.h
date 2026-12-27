@@ -145,7 +145,7 @@ private:
     void updateLatencyCompensation (bool init);
 
     /** This is the maximum system latency, rounded up.
-     *  Maximum system latency = oversampling latency + ADAA clipper latency.
+     *  Maximum system latency = oversampling latency + ADAA saturator latency.
      *
      *  Used as both the latency reported to host as well as the target for
      *  processing delay, which is calculated whenever the graph changes.
