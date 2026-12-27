@@ -407,23 +407,11 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer,
 
     if (saturateOn.get())
     {
-        // Clear the buffers if saturate just got turned back on
-        if (!saturateOnState)
-        {
-            saturator->clearBuffers();
-            saturateOnState = true;
-        }
         saturator->processBlock (highSampleRateBlock);
     }
 
     if (clipOn.get())
     {
-        // Clear the buffers if clip just got turned back on
-        if (!clipOnState)
-        {
-            boundedSaturator->clearBuffers();
-            clipOnState = true;
-        }
         boundedSaturator->processBlock (highSampleRateBlock);
     }
 
