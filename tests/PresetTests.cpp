@@ -1,6 +1,7 @@
 #include "PresetTestHelpers.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 using Catch::Matchers::WithinRel;
@@ -281,4 +282,19 @@ TEST_CASE_METHOD (PresetFixture,
     presetManager.loadNextPreset();
 
     REQUIRE (getCurrentPresetName() == "Lead");
+}
+
+TEST_CASE_METHOD (PresetFixture,
+                  "Loading a preset leaves Bypass alone",
+                  "[presets][!shouldfail]")
+{
+    const auto currentBypass = GENERATE (0.0f, 1.0f);
+    const auto presetFile = presetDirectory.getFile ("Vox.tbp");
+    setParameter (processor, VParameter::bypass, 1.0f - currentBypass);
+    presetManager.savePreset (presetFile);
+    setParameter (processor, VParameter::bypass, currentBypass);
+
+    presetManager.loadPreset (presetFile);
+
+    REQUIRE_THAT (getParameter (VParameter::bypass), WithinRel (currentBypass));
 }
