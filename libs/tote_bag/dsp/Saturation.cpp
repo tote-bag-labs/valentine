@@ -164,12 +164,14 @@ void Saturation::processBlock (juce::dsp::AudioBlock<float>& inAudio)
 
     for (size_t i = 0; i < samplesPerBlock; ++i)
     {
+        const auto saturation = smoothedSat.getNextValue();
+
         for (size_t j = 0; j < numChannels; ++j)
         {
             auto input = inAudio.getChannelPointer (j);
             auto x = input[i];
 
-            auto y = processSample (x, j, smoothedSat.getNextValue());
+            auto y = processSample (x, j, saturation);
 
             input[i] = y;
         }

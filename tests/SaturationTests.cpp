@@ -21,7 +21,7 @@ TEST_CASE ("The first sample after a saturator reset does not spike", "[saturati
     REQUIRE (std::abs (buffer.getSample (0, 0)) <= inputLevel);
 }
 
-TEST_CASE ("Both channels follow the same saturation ramp", "[saturation][!shouldfail]")
+TEST_CASE ("Both channels follow the same saturation ramp", "[saturation]")
 {
     constexpr auto inputLevel = 0.5f;
     constexpr auto initialSaturation = 1.0f;
