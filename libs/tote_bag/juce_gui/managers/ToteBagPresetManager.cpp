@@ -135,7 +135,7 @@ void ToteBagPresetManager::savePresetToFile()
 
     const juce::String currentPresetPath =
         presetDirectory.getFullPathName() + static_cast<std::string> (directorySeparator)
-        + currentPresetName + static_cast<std::string> (presetFileExtension);
+        + getCurrentPresetName() + static_cast<std::string> (presetFileExtension);
 
     fileChooser = std::make_unique<juce::FileChooser> (
         "Save a file: ",
@@ -206,7 +206,7 @@ void ToteBagPresetManager::loadNextPreset()
 {
     updatePresetList();
 
-    const auto currentPresetIndex = presetList.indexOf (currentPresetName);
+    const auto currentPresetIndex = presetList.indexOf (getCurrentPresetName());
     loadClosestPreset (currentPresetIndex, 1);
 }
 
@@ -214,7 +214,7 @@ void ToteBagPresetManager::loadPreviousPreset()
 {
     updatePresetList();
 
-    const auto currentPresetIndex = presetList.indexOf (currentPresetName);
+    const auto currentPresetIndex = presetList.indexOf (getCurrentPresetName());
     const auto startIndex = juce::jmax (0, currentPresetIndex);
     loadClosestPreset (startIndex, -1);
 }
@@ -241,6 +241,7 @@ const juce::String ToteBagPresetManager::getPresetName (int inPresetIndex)
 
 const juce::String ToteBagPresetManager::getCurrentPresetName()
 {
+    const juce::ScopedLock lock (currentPresetNameLock);
     return currentPresetName;
 }
 
@@ -251,6 +252,7 @@ const int ToteBagPresetManager::getNumberOfPresets()
 
 void ToteBagPresetManager::setLastChosenPresetName (juce::String newPresetName)
 {
+    const juce::ScopedLock lock (currentPresetNameLock);
     currentPresetName = newPresetName;
 }
 
@@ -268,16 +270,16 @@ void ToteBagPresetManager::createDefaultPreset()
         parameter->setValueNotifyingHost (defaultValue);
     }
 
-    currentPresetName = "Untitled";
+    setLastChosenPresetName ("Untitled");
 }
 
 void ToteBagPresetManager::savePreset (juce::File chosenFile)
 {
     const auto presetFile = getFileToSaveTo (chosenFile);
-    const auto previousPresetName = currentPresetName;
+    const auto previousPresetName = getCurrentPresetName();
 
     // the saved state includes the preset name
-    currentPresetName = presetFile.getFileNameWithoutExtension();
+    setLastChosenPresetName (presetFile.getFileNameWithoutExtension());
 
     // allocate memory on the stack, and fill it with our preset data
     juce::MemoryBlock destinationData;
@@ -285,7 +287,7 @@ void ToteBagPresetManager::savePreset (juce::File chosenFile)
 
     if (!replaceFileContent (presetFile, destinationData))
     {
-        currentPresetName = previousPresetName;
+        setLastChosenPresetName (previousPresetName);
         return;
     }
 

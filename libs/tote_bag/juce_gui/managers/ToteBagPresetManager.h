@@ -83,6 +83,7 @@ private:
     void createDefaultPreset();
 
     juce::File presetDirectory;
+    juce::CriticalSection currentPresetNameLock;
     juce::String currentPresetName {"Untitled"};
     juce::StringArray presetList;
 
