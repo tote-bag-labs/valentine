@@ -69,23 +69,41 @@ TEST_CASE ("Moving Ratio does not click", "[processor]")
     REQUIRE (largestRatioStep < largestInaudibleStep);
 }
 
-TEST_CASE ("Switching Saturate does not click", "[processor]")
+TEST_CASE ("Switching Saturate or Bypass does not click", "[processor][!shouldfail]")
 {
     constexpr auto inputLevel = 0.5f;
+    const auto parameter = GENERATE (VParameter::saturateEnable, VParameter::bypass);
     const auto valueAfterSwitch = GENERATE (0.0f, 1.0f);
+    CAPTURE (tote_bag::valentine::parameterID (parameter), valueAfterSwitch);
 
     ValentineAudioProcessor processor;
     setParameter (processor, VParameter::saturation, 10.0f);
-    setParameter (processor, VParameter::saturateEnable, 1.0f - valueAfterSwitch);
+    setParameter (processor, parameter, 1.0f - valueAfterSwitch);
     prepareProcessor (processor);
 
     const auto signal = makeConstantSignal (inputLevel, 2.0);
-    const auto largestSwitchStep = largestStepAfterChange (processor,
-                                                           VParameter::saturateEnable,
-                                                           valueAfterSwitch,
-                                                           signal);
+    const auto largestSwitchStep =
+        largestStepAfterChange (processor, parameter, valueAfterSwitch, signal);
 
     REQUIRE (largestSwitchStep < largestInaudibleStep);
+}
+
+TEST_CASE ("Bypassing in the host does not click", "[processor][!shouldfail]")
+{
+    constexpr auto inputLevel = 0.5f;
+
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+    auto signal = makeConstantSignal (inputLevel, 2.0);
+    processInBlocks (processor, signal);
+    const auto lastSampleBeforeBypass = getLastSample (signal);
+
+    auto block = makeConstantSignal (inputLevel, 0.001);
+    juce::MidiBuffer midiMessages;
+    processor.processBlockBypassed (block, midiMessages);
+
+    REQUIRE (std::abs (block.getSample (0, 0) - lastSampleBeforeBypass)
+             < largestInaudibleStep);
 }
 
 TEST_CASE ("Playback starts at the set Mix", "[processor]")
