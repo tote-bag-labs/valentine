@@ -106,6 +106,25 @@ TEST_CASE ("Bypassing in the host does not click", "[processor]")
              < largestInaudibleStep);
 }
 
+TEST_CASE ("Leaving bypass plays no old audio", "[processor][!shouldfail]")
+{
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+    playLoudSignal (processor);
+
+    const auto silence = makeConstantSignal (0.0f, 0.1);
+    setParameter (processor, VParameter::bypass, 1.0f);
+    playLoudSignal (processor);
+    auto bypassedSilence = silence;
+    processInBlocks (processor, bypassedSilence);
+
+    setParameter (processor, VParameter::bypass, 0.0f);
+    auto output = silence;
+    processInBlocks (processor, output);
+
+    REQUIRE (output == silence);
+}
+
 TEST_CASE ("Playback starts at the set Mix", "[processor]")
 {
     constexpr auto inputLevel = 0.25f;
