@@ -41,6 +41,28 @@ inline juce::AudioBuffer<float> makeConstantSignal (float level, double seconds)
     return signal;
 }
 
+inline juce::AudioBuffer<float> makeSineSignal (double frequency,
+                                                float level,
+                                                double seconds,
+                                                double sampleRate = testSampleRate)
+{
+    const auto numSamples = juce::roundToInt (seconds * sampleRate);
+    const auto phaseIncrement =
+        juce::MathConstants<double>::twoPi * frequency / sampleRate;
+    juce::AudioBuffer<float> signal (2, numSamples);
+
+    for (int channel = 0; channel < signal.getNumChannels(); ++channel)
+    {
+        for (int sampleIndex = 0; sampleIndex < numSamples; ++sampleIndex)
+        {
+            const auto sample = level * std::sin (phaseIncrement * sampleIndex);
+            signal.setSample (channel, sampleIndex, static_cast<float> (sample));
+        }
+    }
+
+    return signal;
+}
+
 inline void processInBlocks (ValentineAudioProcessor& processor,
                              juce::AudioBuffer<float>& signal,
                              int samplesPerBlock = testSamplesPerBlock)
