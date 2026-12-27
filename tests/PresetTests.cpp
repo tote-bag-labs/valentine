@@ -199,3 +199,20 @@ TEST_CASE_METHOD (PresetFixture,
 
     REQUIRE (getCurrentPresetName() == "Lead");
 }
+
+TEST_CASE_METHOD (PresetFixture,
+                  "The display keeps the current preset when a selection fails",
+                  "[presets][!shouldfail]")
+{
+    const auto corruptFile = presetDirectory.getFile ("Corrupt.tbp");
+    presetManager.savePreset (corruptFile);
+    presetManager.savePreset (presetDirectory.getFile ("Vox.tbp"));
+    REQUIRE (corruptFile.replaceWithText (corruptContent));
+    const std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+    auto* presetDisplay = findPresetDisplay (*editor);
+    REQUIRE (presetDisplay != nullptr);
+
+    presetDisplay->setText ("Corrupt", juce::sendNotificationSync);
+
+    REQUIRE (presetDisplay->getText().toStdString() == "Vox");
+}

@@ -50,6 +50,23 @@ struct PresetFixture
             ->load();
     }
 
+    static juce::ComboBox* findPresetDisplay (juce::Component& parent)
+    {
+        for (auto* child : parent.getChildren())
+        {
+            if (auto* comboBox = dynamic_cast<juce::ComboBox*> (child))
+            {
+                return comboBox;
+            }
+            if (auto* comboBox = findPresetDisplay (*child))
+            {
+                return comboBox;
+            }
+        }
+
+        return nullptr;
+    }
+
     std::string getCurrentPresetName()
     {
         return presetManager.getCurrentPresetName().toStdString();
