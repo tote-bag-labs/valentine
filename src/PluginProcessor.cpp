@@ -220,6 +220,8 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     processBuffer.clear();
 
     updateParameters();
+    currentGain = compressValue;
+    currentMakeup = makeupValue;
 
     ffCompressor->setSampleRate (sampleRate * oversampleMultiplier);
     ffCompressor->reset (maximumChunkLength * oversampleMultiplier);

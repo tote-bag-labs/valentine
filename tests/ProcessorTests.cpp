@@ -63,7 +63,7 @@ TEST_CASE ("Playback starts at the set Mix", "[processor]")
     REQUIRE (lastSample < inputLevel / 2.0f);
 }
 
-TEST_CASE ("Playback starts at the set gains", "[processor][!shouldfail]")
+TEST_CASE ("Playback starts at the set gains", "[processor]")
 {
     constexpr auto inputLevel = 0.25f;
     constexpr auto gainDecibels = -21.0f;
