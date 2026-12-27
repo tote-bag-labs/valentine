@@ -131,11 +131,11 @@ void ToteBagPresetManager::loadPreset (juce::File presetToLoad)
     juce::MemoryBlock presetBinary;
     if (presetToLoad.loadFileAsData (presetBinary))
     {
-        currentPresetName = presetToLoad.getFileNameWithoutExtension();
-
-        // current preset name is set my set State Info
         processor->setStateInformation (presetBinary.getData(),
                                         static_cast<int> (presetBinary.getSize()));
+
+        // The state contains the name the preset was first saved under.
+        setLastChosenPresetName (presetToLoad.getFileNameWithoutExtension());
     }
 }
 
