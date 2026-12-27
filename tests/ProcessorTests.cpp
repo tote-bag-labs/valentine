@@ -161,8 +161,7 @@ TEST_CASE ("Playback starts at the set gains", "[processor]")
     REQUIRE (signal.getMagnitude (0, signal.getNumSamples()) < inputLevel / 2.0f);
 }
 
-TEST_CASE ("A mono instance compresses as much as a stereo instance",
-           "[processor][!shouldfail]")
+TEST_CASE ("A mono instance compresses as much as a stereo instance", "[processor]")
 {
     constexpr auto inputLevel = 0.5f;
 

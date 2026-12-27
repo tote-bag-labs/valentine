@@ -419,7 +419,8 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
     // Upsample then do non-linear processing
     juce::dsp::AudioBlock<float> processBlock (processedChunk);
     juce::dsp::AudioBlock<float> highSampleRateBlock =
-        oversampler->processSamplesUp (processBlock);
+        oversampler->processSamplesUp (processBlock)
+            .getSubsetChannelBlock (0, processBlock.getNumChannels());
 
     ffCompressor->process (highSampleRateBlock);
 
