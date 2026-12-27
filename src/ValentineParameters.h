@@ -33,13 +33,13 @@ enum VParameter
     TOTAL_NUM_PARAMETERS
 };
 
-namespace
-{
-const size_t getParameterIndex (VParameter param)
+constexpr size_t getParameterIndex (VParameter param)
 {
     return static_cast<size_t> (param);
 }
 
+namespace
+{
 inline constexpr float kMinBits = 1.0f;
 inline constexpr float kMaxBits = 12.0f;
 
