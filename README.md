@@ -62,7 +62,7 @@ Here's how to create an Xcode project for building the plugin.
 git clone https://github.com/Tote-Bag-Labs/valentine.git
 cd valentine
 git submodule update --init --recursive
-cmake -B builds -G Xcode
+cmake -B Builds -G Xcode
 ```
 
 Other (for now)
