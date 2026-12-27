@@ -2,6 +2,24 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+constexpr auto largestInaudibleStep = 0.01f;
+
+TEST_CASE ("Moving Mix does not click", "[processor][!shouldfail]")
+{
+    constexpr auto inputLevel = 0.25f;
+    constexpr auto outputGainDecibels = 12.0f;
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::makeupGain, outputGainDecibels);
+    prepareProcessor (processor);
+
+    const auto signal = makeConstantSignal (inputLevel, 2.0);
+    const auto largestMixStep =
+        largestStepAfterChange (processor, VParameter::dryWet, 0.0f, signal);
+
+    REQUIRE (largestMixStep < largestInaudibleStep);
+}
+
 TEST_CASE ("Playback starts at the set Mix", "[processor]")
 {
     constexpr auto inputLevel = 0.25f;
