@@ -40,7 +40,7 @@ Parameters
 ----------
 - **Crush**: increases the amount of bit crushing. Downsamples the signal to 27.5kHz. Enabled using the Crush button.
 - **Compress**: sets the gain applied to signal before compression. Use this to increase the amount of compression and distortion affecting the signal.
-- **Saturate**: sets the amount of gain applied to signal before Valentine's waveshaper. Gain is compensated to prevent huge volume boost when you just want more dirt. Enabled using the Crush Enable Button.
+- **Saturate**: sets the amount of gain applied to signal before Valentine's waveshaper. Gain is compensated to prevent huge volume boost when you just want more dirt. Enabled using the Saturate button.
 - **Ratio**: sets the compression ratio. "Infinity" is more like 1000:1. Increasing this also increases threshold and decreases knee.
 - **Attack**: sets compression attack time.
 - **Release**: sets compression release time.
@@ -54,7 +54,7 @@ Building Valentine
 Xcode
 -----
 
-Currently, `Xcode 14.2` is supported for building Valentine.
+Use a recent version of Xcode. CI builds Valentine with the default Xcode on GitHub's `macos-15` runner.
 
 Here's how to create an Xcode project for building the plugin.
 
@@ -62,7 +62,7 @@ Here's how to create an Xcode project for building the plugin.
 git clone https://github.com/Tote-Bag-Labs/valentine.git
 cd valentine
 git submodule update --init --recursive
-cmake -B builds -G Xcode
+cmake -B Builds -G Xcode
 ```
 
 Other (for now)
@@ -74,8 +74,6 @@ If you'd rather just build it from the command line, run
 
 Contributing to Valentine
 =========================
-
-Note: I'm putting a pause on pull requests until I've written CI that external contributors can use.
 
 If you'd like to get involved, take a look at [issues.](https://github.com/tote-bag-labs/valentine/issues) I could use help on anything marked [bug](https://github.com/tote-bag-labs/valentine/labels/bug) or [enhancement](https://github.com/tote-bag-labs/valentine/labels/enhancement).
 

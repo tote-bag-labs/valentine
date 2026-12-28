@@ -17,6 +17,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Support macOS down to High
 # Reads in VERSION file and sticks in it CURRENT_VERSION variable
 # Be sure the file has no newlines
 file(STRINGS VERSION CURRENT_VERSION)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS VERSION)
 
 # Find Git and if possible, get the current commit hash
 find_package(Git QUIET)
@@ -60,6 +61,15 @@ add_subdirectory(libs/JUCE)
 # Also using Foley's Finest meters
 juce_add_module(libs/ff_meters)
 
+# Windows installs plugins in a folder that needs administrator rights
+if(WIN32)
+  set(COPY_PLUGIN_AFTER_BUILD_DEFAULT OFF)
+else()
+  set(COPY_PLUGIN_AFTER_BUILD_DEFAULT ON)
+endif()
+option(COPY_PLUGIN_AFTER_BUILD "Copy the plugin to the system plugin folder after building"
+       ${COPY_PLUGIN_AFTER_BUILD_DEFAULT})
+
 # Check the readme at `docs/CMake API.md` in the JUCE repo for full config
 juce_add_plugin("${PROJECT_NAME}"
     # VERSION ...                               # Set this if the plugin version is different to the project version
@@ -72,7 +82,7 @@ juce_add_plugin("${PROJECT_NAME}"
     # NEEDS_MIDI_OUTPUT FALSE              # Does the plugin need midi output?
     # IS_MIDI_EFFECT FALSE                 # Is this plugin a MIDI effect?
     # EDITOR_WANTS_KEYBOARD_FOCUS FALSE    # Does the editor need keyboard focus?
-    COPY_PLUGIN_AFTER_BUILD TRUE # On MacOS, plugin will be copied to /Users/you/Library/Audio/Plug-Ins/
+    COPY_PLUGIN_AFTER_BUILD ${COPY_PLUGIN_AFTER_BUILD} # On MacOS, plugin will be copied to /Users/you/Library/Audio/Plug-Ins/
     PLUGIN_MANUFACTURER_CODE Valn               # This has to be one uppercase, rest lower for AU formats
     PLUGIN_CODE V001                            # A unique four-character plugin id with at least one upper-case character
     FORMATS "${FORMATS}"
@@ -193,7 +203,7 @@ foreach(target ${FORMATS} "All")
 
             # MacOS only: Sets the default executable that Xcode will open on build
             # For this exact path to to work, manually build the AudioPluginHost.xcodeproj in the JUCE subdir
-            XCODE_SCHEME_EXECUTABLE "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/extras/AudioPluginHost/Builds/MacOSX/build/Debug/AudioPluginHost.app"
+            XCODE_SCHEME_EXECUTABLE "${CMAKE_CURRENT_SOURCE_DIR}/libs/JUCE/extras/AudioPluginHost/Builds/MacOSX/build/Debug/AudioPluginHost.app"
 
             # Let us build the target in Xcode
             XCODE_GENERATE_SCHEME ON)
@@ -286,10 +296,3 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests PREFIX "" FILES ${TestFiles}
 # We have to manually provide the source directory here for now
 include(${Catch2_SOURCE_DIR}/extras/Catch.cmake)
 catch_discover_tests(Tests)
-
-# Color our warnings and errors
-if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
-   add_compile_options (-fdiagnostics-color=always)
-elseif ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")
-   add_compile_options (-fcolor-diagnostics)
-endif ()
