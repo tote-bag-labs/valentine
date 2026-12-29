@@ -8,22 +8,36 @@
   ==============================================================================
 */
 #include "Compressor.h"
+#include "tote_bag/utils/fast_math.hpp"
 
 namespace
 {
+constexpr auto kSilenceInDecibels = -100.0f;
+constexpr auto kDecibelsPerOctave = 6.02059991f;
+constexpr auto kOctavesPerDecibel = 1.0f / kDecibelsPerOctave;
+
+/** Does the same as juce::Decibels::gainToDecibels() for the absolute values of many
+    samples at once. */
 void convertSamplesToDecibels (float* samples, size_t numSamples)
 {
+    constexpr auto smallestLevel = 1.0e-10f;
+
     for (size_t index = 0; index < numSamples; ++index)
     {
-        samples[index] = juce::Decibels::gainToDecibels (std::abs (samples[index]));
+        const auto level = std::max (smallestLevel, std::abs (samples[index]));
+        const auto decibels = kDecibelsPerOctave * tote_bag::fast_math::log2 (level);
+        samples[index] = std::max (kSilenceInDecibels, decibels);
     }
 }
 
+/** Does the same as juce::Decibels::decibelsToGain() for many values at once. */
 void convertDecibelsToGains (float* values, size_t numValues)
 {
     for (size_t index = 0; index < numValues; ++index)
     {
-        values[index] = juce::Decibels::decibelsToGain (values[index]);
+        const auto decibels = values[index];
+        const auto gain = tote_bag::fast_math::exp2 (decibels * kOctavesPerDecibel);
+        values[index] = decibels > kSilenceInDecibels ? gain : 0.0f;
     }
 }
 
