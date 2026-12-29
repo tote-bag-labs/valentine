@@ -14,6 +14,7 @@
 
 #include "tote_bag/dsp/Compressor.h"
 #include "tote_bag/dsp/DigiDegraders.h"
+#include "tote_bag/dsp/FractionalDelay.h"
 #include "tote_bag/dsp/MeterSource.h"
 #include "tote_bag/dsp/Oversampler.h"
 #include "tote_bag/dsp/Saturation.h"
@@ -172,7 +173,7 @@ private:
 
     using LatencyCompensation =
         juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd>;
-    LatencyCompensation processedDelayLine;
+    std::array<tote_bag::FractionalDelay, 2> processedDelays;
     LatencyCompensation cleanDelayLine;
 
     using SmoothedFloat = juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>;

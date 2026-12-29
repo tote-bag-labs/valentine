@@ -283,7 +283,10 @@ void ValentineAudioProcessor::resetProcessedSignal()
     ffCompressor->reset();
     saturator->clearBuffers();
     boundedSaturator->clearBuffers();
-    processedDelayLine.reset();
+    for (auto& delay : processedDelays)
+    {
+        delay.reset();
+    }
 }
 
 void ValentineAudioProcessor::releaseResources()
@@ -440,18 +443,11 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
     // Delay processed signal to produce an integral delay amount. At the oversampled rate,
     // the audible range is low enough for the interpolation to leave its level alone.
     const auto blockLength = static_cast<int> (highSampleRateBlock.getNumSamples());
-    for (int channel = 0; channel < totalNumOutputChannels; ++channel)
+    for (size_t channel = 0; channel < highSampleRateBlock.getNumChannels(); ++channel)
     {
-        for (int sample = 0; sample < blockLength; ++sample)
-        {
-            const auto x = highSampleRateBlock.getSample (channel, sample);
-            processedDelayLine.pushSample (channel, x);
-
-            const auto delay =
-                processedDelayTime[static_cast<size_t> (channel)].getNextValue();
-            const auto y = processedDelayLine.popSample (channel, delay);
-            highSampleRateBlock.setSample (channel, sample, y);
-        }
+        processedDelays[channel].process (highSampleRateBlock.getChannelPointer (channel),
+                                          blockLength,
+                                          processedDelayTime[channel]);
     }
 
     oversampler->processSamplesDown (processBlock);
@@ -715,9 +711,13 @@ void ValentineAudioProcessor::updateLatencyCompensation (bool init)
         // The ramp of processedDelayTime can overshoot by a rounding error
         const auto maximumProcessBufferDelay =
             (cleanBufferDelay - overSamplingLatency) * oversamplingFactor;
-        processedDelayLine.setMaximumDelayInSamples (
-            static_cast<int> (maximumProcessBufferDelay) + 1);
-        processedDelayLine.prepare (delaySpec);
+        const auto maximumBlockLength =
+            processBuffer.getNumSamples() * oversampler->getOversamplingFactor();
+        for (auto& delay : processedDelays)
+        {
+            delay.prepare (static_cast<int> (maximumProcessBufferDelay) + 1,
+                           maximumBlockLength);
+        }
 
         cleanDelayLine.setMaximumDelayInSamples (cleanBufferDelay);
         cleanDelayLine.prepare (delaySpec);
