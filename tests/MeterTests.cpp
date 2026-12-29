@@ -1,18 +1,39 @@
 #include "AllocationCounter.h"
-#include "ProcessorTestHelpers.h"
+#include "MeterTestHelpers.h"
 
 #include "tote_bag/dsp/MeterSource.h"
+#include "tote_bag/juce_gui/components/meters/GainReductionBallistics.h"
+#include "tote_bag/juce_gui/components/meters/LevelBallistics.h"
+#include "tote_bag/juce_gui/components/meters/MeterScale.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <atomic>
+#include <limits>
 #include <thread>
 
 using Catch::Matchers::WithinAbs;
+using tote_bag::GainReductionBallistics;
 using tote_bag::GainReductionMeterSource;
+using tote_bag::LevelBallistics;
 using tote_bag::LevelMeterSource;
+
+static LevelBallistics::Levels advanceBallistics (LevelBallistics& ballistics,
+                                                  LevelMeterSource& source,
+                                                  double seconds)
+{
+    LevelBallistics::Levels levels {};
+
+    for (auto elapsed = 0.0; elapsed < seconds; elapsed += testRefreshSeconds)
+    {
+        levels = ballistics.advance (source.takeReading (0),
+                                     static_cast<float> (testRefreshSeconds));
+    }
+
+    return levels;
+}
 
 TEST_CASE ("A level source keeps the highest peak and the power since the last reading",
            "[meters]")
@@ -155,4 +176,151 @@ TEST_CASE ("No level is lost when it is read during measuring", "[meters]")
 
     REQUIRE (numLostPeaks == 0);
     REQUIRE (numLostReductions == 0);
+}
+
+TEST_CASE ("Levels rise to the signal and fall at their own speeds", "[meters]")
+{
+    LevelMeterSource source;
+    LevelBallistics ballistics;
+
+    source.measure (makeConstantSignal (1.0f, 0.5));
+    // After 33 ms, an average over 125 ms has reached a quarter of the power.
+    const auto rising = advanceBallistics (ballistics, source, 1.5 * testRefreshSeconds);
+    REQUIRE_THAT (rising.average, WithinAbs (-6.3, 0.5));
+
+    const auto loud = advanceBallistics (ballistics, source, 0.25);
+    REQUIRE_THAT (loud.average, WithinAbs (0.0, 1.0));
+    REQUIRE_THAT (loud.peak, WithinAbs (0.0, 0.1));
+    REQUIRE_THAT (loud.mark, WithinAbs (0.0, 0.1));
+
+    source.measureSilence (testSamplesPerBlock);
+    const auto afterHalfASecond = advanceBallistics (ballistics, source, 0.5);
+    REQUIRE_THAT (afterHalfASecond.peak, WithinAbs (-17.0, 1.0));
+    REQUIRE_THAT (afterHalfASecond.average, WithinAbs (-18.0, 1.0));
+    REQUIRE_THAT (afterHalfASecond.mark, WithinAbs (0.0, 0.1));
+
+    source.measureSilence (testSamplesPerBlock);
+    const auto afterOneAndAHalfSeconds = advanceBallistics (ballistics, source, 1.0);
+    REQUIRE_THAT (afterOneAndAHalfSeconds.mark, WithinAbs (-20.0, 1.5));
+}
+
+TEST_CASE ("A level beyond the scale does not hold the bars up", "[meters]")
+{
+    const auto level = GENERATE (100.0f,
+                                 std::numeric_limits<float>::infinity(),
+                                 std::numeric_limits<float>::quiet_NaN());
+    CAPTURE (level);
+
+    LevelMeterSource source;
+    LevelBallistics ballistics;
+    source.measure (makeConstantSignal (level, 0.01));
+    advanceBallistics (ballistics, source, 0.25);
+
+    source.measureSilence (testSamplesPerBlock);
+    const auto afterOneSecond = advanceBallistics (ballistics, source, 1.0);
+    REQUIRE (afterOneSecond.average < -20.0f);
+    REQUIRE (afterOneSecond.peak < -20.0f);
+}
+
+TEST_CASE ("Bars move the same way at any block size", "[meters]")
+{
+    constexpr auto seconds = 2.0;
+    constexpr auto largestDifferenceInDecibels = 0.5f;
+    const auto samplesPerBlock = GENERATE (16, 512, 2048, 8192, 16384);
+    CAPTURE (samplesPerBlock);
+
+    auto signal = makeSineSignal (1000.0, 0.5f, seconds);
+
+    const auto play = [&] (int blockLength) {
+        LevelMeterSource source;
+        LevelBallistics ballistics;
+        std::vector<LevelBallistics::Levels> frames;
+        auto position = 0;
+
+        for (auto time = 0.0; time < seconds; time += testRefreshSeconds)
+        {
+            while (position + blockLength <= signal.getNumSamples()
+                   && position + blockLength <= time * testSampleRate)
+            {
+                juce::AudioBuffer<float> block (signal.getArrayOfWritePointers(),
+                                                signal.getNumChannels(),
+                                                position,
+                                                blockLength);
+                source.measure (block);
+                position += blockLength;
+            }
+
+            frames.push_back (
+                ballistics.advance (source.takeReading (0),
+                                    static_cast<float> (testRefreshSeconds)));
+        }
+
+        return frames;
+    };
+
+    const auto expected = play (testSamplesPerBlock);
+    const auto actual = play (samplesPerBlock);
+
+    for (auto index = expected.size() / 2; index < expected.size(); ++index)
+    {
+        CAPTURE (index);
+        REQUIRE_THAT (actual[index].peak,
+                      WithinAbs (expected[index].peak, largestDifferenceInDecibels));
+        REQUIRE_THAT (actual[index].average,
+                      WithinAbs (expected[index].average, largestDifferenceInDecibels));
+    }
+}
+
+TEST_CASE ("A reduction recovers at 60 dB per second and its mark later", "[meters]")
+{
+    GainReductionBallistics ballistics;
+    const auto gain = juce::Decibels::decibelsToGain (-12.0f);
+    const auto deepest = ballistics.advance (gain, 0.0f);
+    REQUIRE_THAT (deepest.current, WithinAbs (12.0, 0.01));
+    REQUIRE_THAT (deepest.mark, WithinAbs (12.0, 0.01));
+
+    const auto recovering =
+        ballistics.advance (GainReductionMeterSource::kNoReduction, 0.1f);
+    REQUIRE_THAT (recovering.current, WithinAbs (6.0, 0.01));
+    REQUIRE_THAT (recovering.mark, WithinAbs (12.0, 0.01));
+}
+
+TEST_CASE ("The level scale gives loud levels more room", "[meters]")
+{
+    // One point inside the first and one inside the last section show where it ends.
+    const auto [decibels, proportion] = GENERATE (table<float, double> ({
+        {-60.0f, 0.0},
+        {-54.0f, 0.035},
+        {-48.0f, 0.07},
+        {-36.0f, 0.18},
+        {-24.0f, 0.36},
+        {-18.0f, 0.48},
+        {-12.0f, 0.62},
+        {-6.0f, 0.77},
+        {-3.0f, 0.85},
+        {0.0f, 0.925},
+        {3.0f, 0.9625},
+        {6.0f, 1.0},
+    }));
+
+    REQUIRE_THAT (tote_bag::kLevelScale.getProportion (decibels),
+                  WithinAbs (proportion, 1.0e-4));
+}
+
+TEST_CASE ("The gain reduction scale gives small reductions more room", "[meters]")
+{
+    // One point inside the first and one inside the last section show where it ends.
+    const auto [decibels, proportion] = GENERATE (table<float, double> ({
+        {0.0f, 0.0},
+        {1.5f, 0.09},
+        {3.0f, 0.18},
+        {6.0f, 0.34},
+        {12.0f, 0.58},
+        {20.0f, 0.8},
+        {25.0f, 0.9},
+        {30.0f, 1.0},
+    }));
+
+    REQUIRE_THAT (tote_bag::kGainReductionScale.getProportion (decibels),
+                  WithinAbs (proportion, 1.0e-4));
 }
