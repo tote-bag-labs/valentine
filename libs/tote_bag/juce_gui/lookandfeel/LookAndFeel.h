@@ -18,8 +18,6 @@
 namespace tote_bag
 {
 
-class FlatTextButton;
-
 class LookAndFeel : public juce::LookAndFeel_V4,
                     public FFAU::LevelMeter::LookAndFeelMethods
 {
@@ -60,12 +58,6 @@ public:
                                bool,
                                bool shouldDrawButtonAsDown) override;
 
-    void drawFlatButtonBackground (juce::Graphics& g,
-                                   tote_bag::FlatTextButton& button,
-                                   const juce::Colour& backgroundColour,
-                                   bool,
-                                   bool isButtonDown);
-
     void drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool) override;
 
     juce::Font getComboBoxFont (juce::ComboBox&) override;
@@ -100,12 +92,6 @@ public:
                            bool) override;
 
     juce::Slider::SliderLayout getSliderLayout (juce::Slider& slider) override;
-
-    enum ColourIds
-    {
-        knobColourId = 0x1001800,
-        pointerColourId = 0x1001801
-    };
 
     juce::Font getInfoTextFont();
 

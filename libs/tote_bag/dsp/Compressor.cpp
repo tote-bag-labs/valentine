@@ -90,10 +90,11 @@ inline void Compressor::makeMonoSidechain (const juce::dsp::AudioBlock<float>& i
 inline float Compressor::calculateGain (float inputSample)
 {
     auto T = threshold.getNextValue();
-    jassert (T != -1.0f);
+    jassert (T < -1.0f);
 
-    auto W = knee.getNextValue();
-    jassert (W != -1.0f);
+    jassert (knee.getTargetValue() >= 0.0f);
+    // Rounding errors can take the ramp below a target of 0.
+    auto W = std::max (0.0f, knee.getNextValue());
 
     auto overshoot = inputSample - T;
     auto doubleOvershoot = 2.0f * overshoot;

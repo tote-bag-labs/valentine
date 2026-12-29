@@ -6,7 +6,6 @@
 
 #include "ValentineParameters.h"
 #include "tote_bag/juce_gui/lookandfeel/LookAndFeelConstants.h"
-#include "tote_bag/juce_gui/utilities/GraphicsUtilities.h"
 
 #if JUCE_ENABLE_LIVE_CONSTANT_EDITOR
     #include <juce_gui_extra/juce_gui_extra.h>

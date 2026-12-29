@@ -33,13 +33,13 @@ enum VParameter
     TOTAL_NUM_PARAMETERS
 };
 
-namespace
-{
-const size_t getParameterIndex (VParameter param)
+constexpr size_t getParameterIndex (VParameter param)
 {
     return static_cast<size_t> (param);
 }
 
+namespace
+{
 inline constexpr float kMinBits = 1.0f;
 inline constexpr float kMaxBits = 12.0f;
 
@@ -239,21 +239,6 @@ static constexpr std::array<float, numParams> FFCompParamCenter = {
     50.0f,
     0.5f,
     0.5f,
-};
-
-static constexpr std::array<int, numParams> VParamPrecision = {
-    2,
-    0,
-    2,
-    2,
-    0,
-    2,
-    2,
-    2,
-    2,
-    0,
-    0,
-    0,
 };
 
 //==================================================================================

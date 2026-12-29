@@ -13,23 +13,6 @@
 
 #include <cassert>
 
-void SimpleZOH::setResampleOffset (double inHostSr)
-{
-    /*
-        this allows the ZOH to act the same regardless of
-        host SR...as long as RefSr is 44100 (most times the lowest possible)
-        if host sr is larger than refSR, resample coeff will be increased
-        by the ratio between the two. So if ref is 44100 and session is 88200,
-        a selected downsample ratio of 2 will result in a downsample ratio of 4
-     */
-    auto currentSR = currentHostSampleRate.get();
-
-    if (inHostSr != currentSR)
-    {
-        resampleOffset = 1.0f;
-    }
-}
-
 void SimpleZOH::setParams (float inDownsampleCoeff)
 {
     downsampleCoeff = inDownsampleCoeff;

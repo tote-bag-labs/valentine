@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cassert>
+#include <cstddef>
 
 /** A first order Thiran allpass filter. This is a simple allpass filter that
  *  has a single coefficient, a1, and a single state variable, accumulator.
@@ -34,11 +35,8 @@ public:
     {
         assert (inDelay > 0.0);
 
-        if (delay != inDelay)
-        {
-            delay = inDelay;
-            updateCoefficients();
-        }
+        delay = inDelay;
+        updateCoefficients();
     }
 
     /** Processes a buffer of samples. This should be called after prepare().

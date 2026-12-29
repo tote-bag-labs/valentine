@@ -1,5 +1,7 @@
 // 2023 Tote Bag Labs
 
+#pragma once
+
 #include <algorithm>
 #include <array>
 #include <cstddef>

@@ -109,12 +109,10 @@ set(SourceFiles
     src/gui/panels/ValentineTopRowPanel.cpp
 
     libs/tote_bag/dsp/AudioHelpers.h
-    libs/tote_bag/dsp/CircularBuffer.h
     libs/tote_bag/dsp/Compressor.h
     libs/tote_bag/dsp/DigiDegraders.h
     libs/tote_bag/dsp/EnvelopeDetector.h
     libs/tote_bag/dsp/Saturation.h
-    libs/tote_bag/dsp/ThiranAllpass.h
     libs/tote_bag/dsp/Compressor.cpp
     libs/tote_bag/dsp/DigiDegraders.cpp
     libs/tote_bag/dsp/EnvelopeDetector.cpp
@@ -127,16 +125,10 @@ set(SourceFiles
     libs/tote_bag/juce_gui/components/panels/PresetPanel.cpp
     libs/tote_bag/juce_gui/components/panels/VerticalMeterPanel.cpp
 
-    libs/tote_bag/juce_gui/components/widgets/DrawableParameterButton.h
-    libs/tote_bag/juce_gui/components/widgets/FlatTextButton.h
-    libs/tote_bag/juce_gui/components/widgets/FlatTextChooser.h
     libs/tote_bag/juce_gui/components/widgets/LabelSlider.h
     libs/tote_bag/juce_gui/components/widgets/ParameterSlider.h
     libs/tote_bag/juce_gui/components/widgets/ParameterTextButton.h
     libs/tote_bag/juce_gui/components/widgets/tbl_ToggleButton.h
-    libs/tote_bag/juce_gui/components/widgets/DrawableParameterButton.cpp
-    libs/tote_bag/juce_gui/components/widgets/FlatTextButton.cpp
-    libs/tote_bag/juce_gui/components/widgets/FlatTextChooser.cpp
     libs/tote_bag/juce_gui/components/widgets/LabelSlider.cpp
     libs/tote_bag/juce_gui/components/widgets/ParameterSlider.cpp
     libs/tote_bag/juce_gui/components/widgets/ParameterTextButton.cpp
@@ -148,18 +140,17 @@ set(SourceFiles
     libs/tote_bag/juce_gui/lookandfeel/LookAndFeel.cpp
 
     libs/tote_bag/juce_gui/managers/ToteBagPresetManager.h
-    libs/tote_bag/juce_gui/managers/RadioButtonGroupManager.h
     libs/tote_bag/juce_gui/managers/ToteBagPresetManager.cpp
-    libs/tote_bag/juce_gui/managers/RadioButtonGroupManager.cpp
 
-    libs/tote_bag/juce_gui/utilities/GraphicsUtilities.h
-    libs/tote_bag/juce_gui/utilities/GraphicsUtilities.cpp
     libs/tote_bag/juce_gui/utilities/tbl_font.h
     libs/tote_bag/juce_gui/utilities/tbl_font.cpp
 
-    libs/tote_bag/utils/macros.hpp
     libs/tote_bag/utils/type_helpers.hpp
     libs/tote_bag/utils/tbl_math.hpp
+    libs/tote_bag/utils/dsp_utils.hpp
+    libs/tote_bag/utils/CircularBuffer.h
+    libs/tote_bag/utils/LagrangeInterpolator.h
+    libs/tote_bag/utils/ThiranAllpass.h
     )
 
 target_sources("${PROJECT_NAME}" PRIVATE ${SourceFiles})

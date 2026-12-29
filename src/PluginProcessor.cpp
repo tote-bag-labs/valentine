@@ -637,9 +637,7 @@ void ValentineAudioProcessor::setStateInformation (const void* data, int sizeInB
 
             removeNonFiniteValues (newTree);
 
-            presetIsLoading = true;
             treeState.replaceState (newTree);
-            presetIsLoading = false;
         }
     }
 }

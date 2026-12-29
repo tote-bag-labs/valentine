@@ -79,9 +79,6 @@ private:
         preset loads or each was tried once */
     void loadClosestPreset (int startIndex, int indexStep);
 
-    /** Resets the processor to its default state, creating an "Untitled" preset */
-    void createDefaultPreset();
-
     juce::File presetDirectory;
     juce::CriticalSection currentPresetNameLock;
     juce::String currentPresetName {"Untitled"};
