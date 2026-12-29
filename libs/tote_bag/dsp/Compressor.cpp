@@ -11,6 +11,22 @@
 
 namespace
 {
+void convertSamplesToDecibels (float* samples, size_t numSamples)
+{
+    for (size_t index = 0; index < numSamples; ++index)
+    {
+        samples[index] = juce::Decibels::gainToDecibels (std::abs (samples[index]));
+    }
+}
+
+void convertDecibelsToGains (float* values, size_t numValues)
+{
+    for (size_t index = 0; index < numValues; ++index)
+    {
+        values[index] = juce::Decibels::decibelsToGain (values[index]);
+    }
+}
+
 /** Levels and gain are in decibels. */
 float getGainOfCurve (float level, float threshold, float knee, float inverseRatio)
 {
@@ -116,6 +132,14 @@ inline float Compressor::calculateGain (float inputSample)
     return getGainOfCurve (inputSample, T, W, inverseRatio.getNextValue());
 }
 
+void Compressor::calculateGains (float* levels, size_t numSamples)
+{
+    for (size_t index = 0; index < numSamples; ++index)
+    {
+        levels[index] = calculateGain (levels[index]);
+    }
+}
+
 inline float Compressor::getMakeupGain()
 {
     return -threshold.getTargetValue() * (inverseRatio.getTargetValue() - 1.0f) / 2.0f;
@@ -127,27 +151,19 @@ void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
     auto numSamples = inAudio.getNumSamples();
     auto numChannels = inAudio.getNumChannels();
 
-    auto smallestGain = tote_bag::GainReductionMeterSource::kNoReduction;
-
-    auto sidechain = analysisSignal.getWritePointer (0);
-    for (size_t sample = 0; sample < numSamples; sample++)
-    {
-        auto controlVoltage =
-            juce::Decibels::gainToDecibels (std::abs (sidechain[sample]));
-        // TODO: level detector methods should be float or templated
-        controlVoltage = static_cast<float> (
-            levelDetector.processSampleDecoupledBranched (controlVoltage));
-
-        controlVoltage = calculateGain (controlVoltage);
-        controlVoltage = juce::Decibels::decibelsToGain (controlVoltage);
-
-        smallestGain = std::min (smallestGain, controlVoltage);
-        sidechain[sample] = controlVoltage;
-    }
+    auto* sidechain = analysisSignal.getWritePointer (0);
+    convertSamplesToDecibels (sidechain, numSamples);
+    levelDetector.processBlockDecoupledBranched (sidechain, numSamples);
+    calculateGains (sidechain, numSamples);
+    convertDecibelsToGains (sidechain, numSamples);
 
     if (meterSource != nullptr)
     {
-        meterSource->measure (smallestGain);
+        const auto smallestGain =
+            juce::FloatVectorOperations::findMinimum (sidechain,
+                                                      static_cast<int> (numSamples));
+        meterSource->measure (
+            std::min (tote_bag::GainReductionMeterSource::kNoReduction, smallestGain));
     }
 
     for (size_t channel = 0; channel < numChannels; channel++)
