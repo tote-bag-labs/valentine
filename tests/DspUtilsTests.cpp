@@ -72,3 +72,14 @@ TEST_CASE ("fastClip limits a value to the range", "[DSP Utils]")
     REQUIRE_THAT (tote_bag::dsp_utils::fastClip (input, minimum, maximum),
                   WithinRel (expected));
 }
+
+TEST_CASE ("Next power of two", "[DSP Utils]")
+{
+    // Finds the next power of two for given input
+    const int nextPower = tote_bag::dsp_utils::nextPow2 (200);
+    REQUIRE (nextPower == 256);
+
+    // Returns the same as input if it is a power of 2
+    const int nextPowerSame = tote_bag::dsp_utils::nextPow2 (256);
+    REQUIRE (nextPowerSame == 256);
+}

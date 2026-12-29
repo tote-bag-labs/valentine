@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "tote_bag/dsp/AudioHelpers.h"
+#include "tote_bag/utils/dsp_utils.hpp"
 #include <juce_audio_basics/juce_audio_basics.h>
 
 template <typename T>
@@ -27,7 +27,7 @@ public:
 
     void setSize (int inBufferLength)
     {
-        bufferLength = tote_bag::audio_helpers::nextPow2 (inBufferLength);
+        bufferLength = tote_bag::dsp_utils::nextPow2 (inBufferLength);
         wrapMask = bufferLength - 1;
         buffer.setSize (1, bufferLength, false, false, true);
         reset();

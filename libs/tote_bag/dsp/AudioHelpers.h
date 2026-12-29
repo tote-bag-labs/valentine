@@ -60,12 +60,5 @@ inline FloatType clampedCosh (FloatType x)
     return std::cosh (std::clamp (x, min, max));
 }
 
-/** Returns the the next power of 2 greater than `x`. Returns `x` if it is a power of 2
- */
-inline int nextPow2 (int x)
-{
-    return static_cast<int> ((std::pow (2, std::ceil (std::log (x) / std::log (2)))));
-}
-
 } // namespace audio_helpers
 } // namespace tote_bag
