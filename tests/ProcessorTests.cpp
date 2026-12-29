@@ -345,6 +345,14 @@ static double measureDelay (const juce::AudioBuffer<float>& input,
     return std::arg (inputComponent / outputComponent) / phaseIncrement;
 }
 
+TEST_CASE ("The plugin reports a latency of 60 samples", "[processor]")
+{
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+
+    REQUIRE (processor.getLatencySamples() == 60);
+}
+
 TEST_CASE ("The wet and the dry signal arrive after the reported latency", "[processor]")
 {
     constexpr auto frequency = 100.0;

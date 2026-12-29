@@ -250,7 +250,7 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     ffCompressor->setMaximumSamplesPerBlock (maximumChunkLength * oversampleMultiplier);
     ffCompressor->setOversampleMultiplier (oversampleMultiplier);
 
-    oversampler->initProcessing (static_cast<size_t> (maximumChunkLength));
+    oversampler->prepare (getTotalNumOutputChannels(), maximumChunkLength);
 
     saturator->reset (sampleRate * oversampleMultiplier);
     boundedSaturator->reset (sampleRate * oversampleMultiplier);
@@ -426,9 +426,7 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
 
     // Upsample then do non-linear processing
     juce::dsp::AudioBlock<float> processBlock (processedChunk);
-    juce::dsp::AudioBlock<float> highSampleRateBlock =
-        oversampler->processSamplesUp (processBlock)
-            .getSubsetChannelBlock (0, processBlock.getNumChannels());
+    auto highSampleRateBlock = oversampler->processSamplesUp (processBlock);
 
     ffCompressor->process (highSampleRateBlock);
 
@@ -675,10 +673,7 @@ void ValentineAudioProcessor::initializeDSP()
     boundedSaturator = std::make_unique<Saturation> (Saturation::Type::hyperbolicTangent);
     boundedSaturator->setParams (detail::kNeg6dbGain);
 
-    oversampler =
-        std::make_unique<Oversampling> (2,
-                                        detail::kOversampleFactor,
-                                        Oversampling::filterHalfBandFIREquiripple);
+    oversampler = std::make_unique<tote_bag::Oversampler> (detail::kOversampleFactor);
     simpleZOH = std::make_unique<SimpleZOH>();
     bitCrush = std::make_unique<Bitcrusher>();
 }

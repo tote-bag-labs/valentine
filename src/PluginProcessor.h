@@ -15,6 +15,7 @@
 #include "tote_bag/dsp/Compressor.h"
 #include "tote_bag/dsp/DigiDegraders.h"
 #include "tote_bag/dsp/MeterSource.h"
+#include "tote_bag/dsp/Oversampler.h"
 #include "tote_bag/dsp/Saturation.h"
 #include "tote_bag/juce_gui/managers/ToteBagPresetManager.h"
 
@@ -192,8 +193,6 @@ private:
 
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    using Oversampling = juce::dsp::Oversampling<float>;
-
     // used to maintain state for ApplyGainRamp
     // compress and makeup are addressed in dB, interface-wise, but handled linearly here
     float currentGain {juce::Decibels::decibelsToGain (
@@ -214,7 +213,7 @@ private:
     juce::AudioBuffer<float> processBuffer;
 
     // DSP objects
-    std::unique_ptr<Oversampling> oversampler;
+    std::unique_ptr<tote_bag::Oversampler> oversampler;
     std::unique_ptr<Compressor> ffCompressor;
     std::unique_ptr<Saturation> saturator;
     std::unique_ptr<Saturation> boundedSaturator;
