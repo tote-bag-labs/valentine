@@ -40,6 +40,14 @@ TEST_CASE ("SimpleOnePole approaches a constant input by its coefficient", "[DSP
     REQUIRE_THAT (onePole.processSample (1.0f), WithinRel (0.9375f));
 }
 
+TEST_CASE ("SimpleOnePole starts from silence without a reset", "[DSP Utils]")
+{
+    tote_bag::dsp_utils::SimpleOnePole<float> onePole;
+    onePole.prepare (0.25f);
+
+    REQUIRE_THAT (onePole.processSample (0.0f), WithinAbs (0.0, 0.0));
+}
+
 TEST_CASE ("SimpleOnePole forgets earlier input after a reset", "[DSP Utils]")
 {
     tote_bag::dsp_utils::SimpleOnePole<float> onePole;

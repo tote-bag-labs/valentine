@@ -38,7 +38,7 @@ public:
     }
 
 private:
-    T prevValue, coeff = -1;
+    T prevValue = 0, coeff = -1;
 };
 
 template <typename FloatType>
