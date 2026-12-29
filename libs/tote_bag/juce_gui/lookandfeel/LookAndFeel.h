@@ -95,6 +95,10 @@ public:
 
     juce::Font getInfoTextFont();
 
+    juce::Font getMeterNameFont();
+
+    juce::Font getMeterScaleFont();
+
     juce::TypefaceMetricsKind getDefaultMetricsKind() const override;
 
 private:

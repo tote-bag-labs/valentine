@@ -5,6 +5,7 @@
 #include "tote_bag/juce_gui/components/meters/GainReductionBallistics.h"
 #include "tote_bag/juce_gui/components/meters/LevelBallistics.h"
 #include "tote_bag/juce_gui/components/meters/MeterScale.h"
+#include "tote_bag/juce_gui/lookandfeel/LookAndFeelConstants.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -323,4 +324,143 @@ TEST_CASE ("The gain reduction scale gives small reductions more room", "[meters
 
     REQUIRE_THAT (tote_bag::kGainReductionScale.getProportion (decibels),
                   WithinAbs (proportion, 1.0e-4));
+}
+
+TEST_CASE_METHOD (LevelMeterFixture,
+                  "The level bar shows the average, the peak and its mark at any size",
+                  "[meters]")
+{
+    const auto scaleFactor = GENERATE (1, 2);
+    CAPTURE (scaleFactor);
+    setScaleFactor (scaleFactor);
+
+    // The peak of this sine is at -6 dB and its average at -9 dB.
+    const auto track = tote_bag::colours::valentinePinkDark;
+    const auto peakFill =
+        track.overlaidWith (juce::Colours::floralwhite.withAlpha (0.5f));
+    source.measure (makeSineSignal (1000.0, 0.5f, 0.1));
+    refresh (meter, 0.35);
+
+    REQUIRE (isSimilar (getBarColour (-12.0f), juce::Colours::floralwhite));
+    REQUIRE (isSimilar (getBarColour (-7.5f), peakFill));
+    REQUIRE (isSimilar (getBarColour (-6.0f), tote_bag::colours::plainBlack));
+    REQUIRE (isSimilar (getBarColour (-4.5f), track));
+}
+
+TEST_CASE_METHOD (LevelMeterFixture,
+                  "The part of the level bar above full scale is red",
+                  "[meters]")
+{
+    // This is 3.5 dB above full scale.
+    source.measure (makeConstantSignal (1.5f, 0.1));
+    refresh (meter, 0.3);
+
+    REQUIRE (isSimilar (getBarColour (-1.0f), juce::Colours::floralwhite));
+    REQUIRE (isSimilar (getBarColour (2.0f), tote_bag::colours::racecarRed));
+    REQUIRE (isSimilar (getBarColour (5.0f), tote_bag::colours::valentinePinkDark));
+}
+
+TEST_CASE_METHOD (LevelMeterFixture, "Each channel has a bar of its own", "[meters]")
+{
+    // The left channel is at -1 dB and the right one at -20 dB.
+    auto signal = makeConstantSignal (0.9f, 0.1);
+    signal.applyGain (1, 0, signal.getNumSamples(), 0.1f / 0.9f);
+    source.measure (signal);
+    refresh (meter, 0.35);
+
+    constexpr auto left = 0;
+    constexpr auto right = 1;
+    REQUIRE (isSimilar (getBarColour (-12.0f, left), juce::Colours::floralwhite));
+    REQUIRE (isSimilar (getBarColour (-24.0f, right), juce::Colours::floralwhite));
+    REQUIRE (
+        isSimilar (getBarColour (-12.0f, right), tote_bag::colours::valentinePinkDark));
+}
+
+TEST_CASE_METHOD (GainReductionMeterFixture,
+                  "The gain reduction bar shows the reduction and its mark at any size",
+                  "[meters]")
+{
+    const auto scaleFactor = GENERATE (1, 2);
+    CAPTURE (scaleFactor);
+    setScaleFactor (scaleFactor);
+
+    source.measure (juce::Decibels::decibelsToGain (-12.0f));
+    refresh (meter);
+    REQUIRE (isSimilar (getBarColour (10.0f), tote_bag::colours::sliderGrey));
+    REQUIRE (isSimilar (getBarColour (14.0f), tote_bag::colours::valentinePinkDark));
+
+    source.measure (1.0f);
+    // At 60 dB per second, half of the reduction is left.
+    refresh (meter, 0.1);
+    REQUIRE (isSimilar (getBarColour (4.0f), tote_bag::colours::sliderGrey));
+    REQUIRE (isSimilar (getBarColour (8.0f), tote_bag::colours::valentinePinkDark));
+    REQUIRE (isSimilar (getBarColour (12.0f), tote_bag::colours::plainBlack));
+}
+
+TEST_CASE_METHOD (LevelMeterFixture,
+                  "CLIP stays red until the meter is clicked",
+                  "[meters]")
+{
+    source.measure (makeConstantSignal (1.01f, 0.01));
+    refresh (meter, 10.0);
+    REQUIRE (countPixels (meter, tote_bag::colours::racecarRed)
+             > numPixelsOfRedIndicator);
+
+    click (meter);
+    refresh (meter);
+    REQUIRE (countPixels (meter, tote_bag::colours::racecarRed) == 0);
+}
+
+TEST_CASE_METHOD (LevelMeterFixture,
+                  "CLIP repaints when it turns red and when it is cleared",
+                  "[meters]")
+{
+    constexpr auto barsAndClip = 2;
+    const auto numRepaints = countRepaints (meter);
+    source.measure (makeConstantSignal (1.5f, 0.1));
+    refresh (meter);
+    REQUIRE (*numRepaints == barsAndClip);
+
+    // The bars come to rest, so only CLIP is left to change.
+    refresh (meter, 10.0);
+    *numRepaints = 0;
+    click (meter);
+    refresh (meter);
+    REQUIRE (*numRepaints == 1);
+}
+
+TEST_CASE_METHOD (LevelMeterFixture,
+                  "The level meter repaints only while something changes",
+                  "[meters]")
+{
+    const auto numRepaints = countRepaints (meter);
+    refresh (meter, 1.0);
+    REQUIRE (*numRepaints == 0);
+
+    source.measure (makeConstantSignal (0.5f, 0.1));
+    refresh (meter);
+    REQUIRE (*numRepaints == 1);
+
+    refresh (meter, 5.0);
+    *numRepaints = 0;
+    refresh (meter, 1.0);
+    REQUIRE (*numRepaints == 0);
+}
+
+TEST_CASE_METHOD (GainReductionMeterFixture,
+                  "The gain reduction meter repaints only while something changes",
+                  "[meters]")
+{
+    const auto numRepaints = countRepaints (meter);
+    refresh (meter, 1.0);
+    REQUIRE (*numRepaints == 0);
+
+    source.measure (0.5f);
+    refresh (meter);
+    REQUIRE (*numRepaints == 1);
+
+    refresh (meter, 5.0);
+    *numRepaints = 0;
+    refresh (meter, 1.0);
+    REQUIRE (*numRepaints == 0);
 }

@@ -456,4 +456,14 @@ juce::Font LookAndFeel::getInfoTextFont()
     return fontHolder.getFont ("RobotoMonoMedium_ttf").withExtraKerningFactor (.05f);
 }
 
+juce::Font LookAndFeel::getMeterNameFont()
+{
+    return fontHolder.getFont ("RobotoRegular_ttf");
+}
+
+juce::Font LookAndFeel::getMeterScaleFont()
+{
+    return fontHolder.getFont ("RobotoMonoMedium_ttf");
+}
+
 } // namespace tote_bag

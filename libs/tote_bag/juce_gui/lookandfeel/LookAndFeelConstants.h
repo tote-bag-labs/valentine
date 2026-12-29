@@ -33,6 +33,7 @@ const juce::Colour mediumGrey (0xff696969);
 const juce::Colour bypassGrey (0xff404040);
 const juce::Colour bypassInGrey (0xff808080);
 const juce::Colour bypassInTextGrey (0xffd2d2d2);
+const juce::Colour clipOffGrey (0xff8a8a8a);
 
 // This is the colour currently used for our meter
 // background. See note about this in MeterLookAndFeelMethods.h

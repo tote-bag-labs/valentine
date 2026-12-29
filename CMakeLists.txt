@@ -120,9 +120,15 @@ set(SourceFiles
     libs/tote_bag/dsp/Saturation.cpp
     
     libs/tote_bag/juce_gui/components/meters/GainReductionBallistics.h
+    libs/tote_bag/juce_gui/components/meters/GainReductionMeter.h
     libs/tote_bag/juce_gui/components/meters/LevelBallistics.h
+    libs/tote_bag/juce_gui/components/meters/LevelMeter.h
     libs/tote_bag/juce_gui/components/meters/MeterBallistics.h
+    libs/tote_bag/juce_gui/components/meters/MeterDrawing.h
     libs/tote_bag/juce_gui/components/meters/MeterScale.h
+    libs/tote_bag/juce_gui/components/meters/GainReductionMeter.cpp
+    libs/tote_bag/juce_gui/components/meters/LevelMeter.cpp
+    libs/tote_bag/juce_gui/components/meters/MeterDrawing.cpp
 
     libs/tote_bag/juce_gui/components/panels/InfoPanel.h
     libs/tote_bag/juce_gui/components/panels/PresetPanel.h
