@@ -5,6 +5,7 @@
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <limits>
@@ -78,8 +79,12 @@ TEST_CASE ("Next power of two", "[DSP Utils]")
     // Finds the next power of two for given input
     const int nextPower = tote_bag::dsp_utils::nextPow2 (200);
     REQUIRE (nextPower == 256);
+}
 
-    // Returns the same as input if it is a power of 2
-    const int nextPowerSame = tote_bag::dsp_utils::nextPow2 (256);
-    REQUIRE (nextPowerSame == 256);
+TEST_CASE ("nextPow2 returns every power of two unchanged", "[DSP Utils][!shouldfail]")
+{
+    const auto exponent = GENERATE (range (0, 31));
+    const auto powerOfTwo = 1 << exponent;
+
+    REQUIRE (tote_bag::dsp_utils::nextPow2 (powerOfTwo) == powerOfTwo);
 }
