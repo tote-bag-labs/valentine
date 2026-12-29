@@ -9,6 +9,24 @@
 */
 #include "Compressor.h"
 
+namespace
+{
+/** Levels and gain are in decibels. */
+float getGainOfCurve (float level, float threshold, float knee, float inverseRatio)
+{
+    const auto overshoot = level - threshold;
+    const auto overshootOfKnee = overshoot + knee / 2.0f;
+
+    const auto gainPerDecibel = inverseRatio - 1.0f;
+    const auto gainInKnee =
+        gainPerDecibel * overshootOfKnee * overshootOfKnee / (2.0f * knee);
+    const auto gainAboveKnee = gainPerDecibel * overshoot;
+
+    const auto gainFromKneeOn = 2.0f * overshoot < knee ? gainInKnee : gainAboveKnee;
+    return 2.0f * overshoot <= -knee ? 0.0f : gainFromKneeOn;
+}
+} // namespace
+
 Compressor::Compressor (bool autoRelease)
     : levelDetector (autoRelease)
 {
@@ -95,34 +113,7 @@ inline float Compressor::calculateGain (float inputSample)
     // Rounding errors can take the ramp below a target of 0.
     auto W = std::max (0.0f, knee.getNextValue());
 
-    auto overshoot = inputSample - T;
-    auto doubleOvershoot = 2.0f * overshoot;
-    auto slope = inverseRatio.getNextValue();
-    auto cvOutput = 0.0f;
-
-    if (W > 0.0f)
-    {
-        if (doubleOvershoot < -W)
-        {
-            cvOutput = inputSample;
-        }
-
-        else if (std::abs (doubleOvershoot) <= W)
-        {
-            cvOutput = inputSample
-                       + ((slope - 1.0f) * powf (overshoot + W / 2.0f, 2)) / (2.0f * W);
-        }
-        else
-        {
-            cvOutput = T + overshoot * slope;
-        }
-    }
-    else
-    {
-        cvOutput = inputSample > T ? T + overshoot * slope : inputSample;
-    }
-
-    return -(inputSample - cvOutput);
+    return getGainOfCurve (inputSample, T, W, inverseRatio.getNextValue());
 }
 
 inline float Compressor::getMakeupGain()
