@@ -109,12 +109,10 @@ set(SourceFiles
     src/gui/panels/ValentineTopRowPanel.cpp
 
     libs/tote_bag/dsp/AudioHelpers.h
-    libs/tote_bag/dsp/CircularBuffer.h
     libs/tote_bag/dsp/Compressor.h
     libs/tote_bag/dsp/DigiDegraders.h
     libs/tote_bag/dsp/EnvelopeDetector.h
     libs/tote_bag/dsp/Saturation.h
-    libs/tote_bag/dsp/ThiranAllpass.h
     libs/tote_bag/dsp/Compressor.cpp
     libs/tote_bag/dsp/DigiDegraders.cpp
     libs/tote_bag/dsp/EnvelopeDetector.cpp
@@ -151,6 +149,9 @@ set(SourceFiles
     libs/tote_bag/utils/type_helpers.hpp
     libs/tote_bag/utils/tbl_math.hpp
     libs/tote_bag/utils/dsp_utils.hpp
+    libs/tote_bag/utils/CircularBuffer.h
+    libs/tote_bag/utils/LagrangeInterpolator.h
+    libs/tote_bag/utils/ThiranAllpass.h
     )
 
 target_sources("${PROJECT_NAME}" PRIVATE ${SourceFiles})
