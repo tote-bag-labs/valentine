@@ -16,14 +16,20 @@ inline void prepareProcessor (ValentineAudioProcessor& processor,
     processor.prepareToPlay (sampleRate, samplesPerBlock);
 }
 
+inline juce::RangedAudioParameter& findParameter (ValentineAudioProcessor& processor,
+                                                  VParameter parameterToFind)
+{
+    const auto parameterID = tote_bag::valentine::parameterID (parameterToFind);
+    return *processor.treeState.getParameter (parameterID);
+}
+
 inline void setParameter (ValentineAudioProcessor& processor,
                           VParameter parameterToSet,
                           float value)
 {
-    const auto parameterID = tote_bag::valentine::parameterID (parameterToSet);
-    auto* parameter = processor.treeState.getParameter (parameterID);
-    const auto normalizedValue = parameter->convertTo0to1 (value);
-    parameter->setValueNotifyingHost (normalizedValue);
+    auto& parameter = findParameter (processor, parameterToSet);
+    const auto normalizedValue = parameter.convertTo0to1 (value);
+    parameter.setValueNotifyingHost (normalizedValue);
 }
 
 inline juce::AudioBuffer<float> makeConstantSignal (float level, double seconds)
