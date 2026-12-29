@@ -22,6 +22,32 @@ inline constexpr int kOversampleFactor = 2;
 inline constexpr float kDownSampleRate = 27500.0f;
 inline constexpr float kRmsTime = 50.0f;
 inline constexpr double kDryWetRampLength = .10;
+inline constexpr double kBypassRampLength = .01;
+
+/** 120 dB above full scale, which no real signal reaches. With every gain at its maximum,
+ *  the squares of the values that follow from it still fit into a float.
+ */
+inline constexpr float kMaximumInputLevel = 1.0e6f;
+
+/** A sample that is not finite, or that overflows later, would stay in the state of the
+ *  filters and the envelope.
+ */
+inline void limitInputSamples (juce::AudioBuffer<float>& buffer)
+{
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+    {
+        auto* samples = buffer.getWritePointer (channel);
+
+        for (int sampleIndex = 0; sampleIndex < buffer.getNumSamples(); ++sampleIndex)
+        {
+            const auto sample = samples[sampleIndex];
+            samples[sampleIndex] =
+                std::isfinite (sample)
+                    ? std::clamp (sample, -kMaximumInputLevel, kMaximumInputLevel)
+                    : 0.0f;
+        }
+    }
+}
 
 /** Returns a juce::String for a given value, with
  *  the level of precision adjusted based on the value
@@ -87,36 +113,11 @@ ValentineAudioProcessor::ValentineAudioProcessor()
 {
     initializeDSP();
 
-    // sign up parameter listeners
-    for (auto param : tote_bag::valentine::parameterIDs())
+    for (size_t parameterIndex = 0; parameterIndex < parameterValues.size();
+         ++parameterIndex)
     {
-        treeState.addParameterListener (param, this);
-    }
-
-    //initialize processor params
-    const auto defaultRatio =
-        FFCompParameterDefaults[static_cast<size_t> (VParameter::ratio)];
-    ffCompressor->setRatio (defaultRatio);
-
-    const auto kneeValue = tote_bag::math::piecewiseRemap (kRatioControlPoints,
-                                                           kKneeControlPoints,
-                                                           defaultRatio);
-    ffCompressor->setKnee (kneeValue);
-
-    const auto thresholdValue = tote_bag::math::piecewiseRemap (kRatioControlPoints,
-                                                                kThresholdControlPoints,
-                                                                defaultRatio);
-    ffCompressor->setThreshold (thresholdValue);
-
-    bitCrush->setParams (kMaxBits);
-    saturator->setParams (kMinSaturationGain);
-}
-
-ValentineAudioProcessor::~ValentineAudioProcessor()
-{
-    for (auto param : tote_bag::valentine::parameterIDs())
-    {
-        treeState.removeParameterListener (param, this);
+        const auto& parameterID = tote_bag::valentine::parameterID (parameterIndex);
+        parameterValues[parameterIndex] = treeState.getRawParameterValue (parameterID);
     }
 }
 
@@ -235,41 +236,61 @@ void ValentineAudioProcessor::changeProgramName (int, const juce::String&)
 //==============================================================================
 void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    using namespace tote_bag;
-
     const auto oversampleMultiplier =
         static_cast<int> (pow (2, detail::kOversampleFactor));
 
-    processBuffer.setSize (2, samplesPerBlock);
+    // Chunks of 0 samples would never reach the end of a block.
+    const auto maximumChunkLength = std::max (1, samplesPerBlock);
+
+    processBuffer.setSize (2, maximumChunkLength);
     processBuffer.clear();
 
-    ffCompressor->setAttack (
-        *treeState.getRawParameterValue (valentine::parameterID (VParameter::attack)));
-    ffCompressor->setRelease (
-        *treeState.getRawParameterValue (valentine::parameterID (VParameter::release)));
+    updateParameters();
+    currentGain = compressValue;
+    currentMakeup = makeupValue;
+
     ffCompressor->setSampleRate (sampleRate * oversampleMultiplier);
-    ffCompressor->reset (samplesPerBlock * oversampleMultiplier);
+    ffCompressor->setMaximumSamplesPerBlock (maximumChunkLength * oversampleMultiplier);
     ffCompressor->setOversampleMultiplier (oversampleMultiplier);
 
-    oversampler->reset();
-    oversampler->initProcessing (static_cast<size_t> (samplesPerBlock));
+    oversampler->initProcessing (static_cast<size_t> (maximumChunkLength));
 
-    saturator->reset (sampleRate);
-    boundedSaturator->reset (sampleRate);
+    saturator->reset (sampleRate * oversampleMultiplier);
+    boundedSaturator->reset (sampleRate * oversampleMultiplier);
     simpleZOH->setParams (static_cast<float> (sampleRate / detail::kDownSampleRate));
 
     updateLatencyCompensation (true);
 
     dryWet.reset (sampleRate, detail::kDryWetRampLength);
 
+    setBypassed (isParameterOn (VParameter::bypass));
+    activeAmount.reset (sampleRate, detail::kBypassRampLength);
+
     const auto rmsWindow =
-        juce::roundToInt (detail::kRmsTime * 0.001f * sampleRate / samplesPerBlock);
+        juce::roundToInt (detail::kRmsTime * 0.001f * sampleRate / maximumChunkLength);
     inputMeterSource.resize (getTotalNumInputChannels(), rmsWindow);
 
     grMeterSource.resize (1, rmsWindow);
     ffCompressor->setMeterSource (&grMeterSource);
 
     outputMeterSource.resize (getTotalNumOutputChannels(), rmsWindow);
+
+    reset();
+}
+
+void ValentineAudioProcessor::reset()
+{
+    resetProcessedSignal();
+    cleanDelayLine.reset();
+}
+
+void ValentineAudioProcessor::resetProcessedSignal()
+{
+    oversampler->reset();
+    ffCompressor->reset();
+    saturator->clearBuffers();
+    boundedSaturator->clearBuffers();
+    processedDelayLine.reset();
 }
 
 void ValentineAudioProcessor::releaseResources()
@@ -305,88 +326,107 @@ bool ValentineAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts
 void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                             juce::MidiBuffer&)
 {
+    processWithBypass (buffer, isParameterOn (VParameter::bypass));
+}
+
+void ValentineAudioProcessor::processWithBypass (juce::AudioBuffer<float>& buffer,
+                                                 bool shouldBeBypassed)
+{
     juce::ScopedNoDenormals noDenormals;
+
+    const auto numSamples = buffer.getNumSamples();
+    if (numSamples == 0)
+    {
+        return;
+    }
+
+    detail::limitInputSamples (buffer);
+
+    updateParameters();
+    updateLatencyCompensation (false);
+    setBypassed (shouldBeBypassed);
+
+    if (!isBypassed)
+    {
+        inputMeterSource.measureBlock (buffer);
+    }
+
+    // A block may be larger than announced to prepareToPlay(). In VST3, such a block
+    // overflows JUCE's ClientBufferMapperData before it gets here.
+    const auto maximumChunkLength = processBuffer.getNumSamples();
+    jassert (maximumChunkLength > 0);
+
+    for (int chunkStart = 0; chunkStart < numSamples; chunkStart += maximumChunkLength)
+    {
+        const auto chunkLength = std::min (maximumChunkLength, numSamples - chunkStart);
+        juce::AudioBuffer<float> chunk (buffer.getArrayOfWritePointers(),
+                                        buffer.getNumChannels(),
+                                        chunkStart,
+                                        chunkLength);
+        processChunk (chunk);
+    }
+
+    if (!isBypassed)
+    {
+        outputMeterSource.measureBlock (buffer);
+    }
+}
+
+void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
+{
     auto totalNumInputChannels = getTotalNumInputChannels();
     auto totalNumOutputChannels = getTotalNumOutputChannels();
     auto bufferSize = buffer.getNumSamples();
     auto currentSamplesPerBlock = bufferSize;
 
-    if (latencyChanged.get())
-    {
-        updateLatencyCompensation (false);
-        latencyChanged.set (false);
-    }
-
     // We need to prepare the process buffer first. The input buffer is delayed to account for
     // oversampling latency. Copying into the process buffer after this, then, would undo the
     // purpose of the delay: maintaining phase coherence between processed and unprocessed
     // signals.
-    processBuffer.setSize (totalNumOutputChannels,
-                           currentSamplesPerBlock,
-                           true,
-                           true,
-                           true);
+    juce::AudioBuffer<float> processedChunk (processBuffer.getArrayOfWritePointers(),
+                                             totalNumOutputChannels,
+                                             currentSamplesPerBlock);
     for (auto channel = 0; channel < totalNumInputChannels; ++channel)
-        processBuffer.copyFrom (channel,
-                                0,
-                                buffer.getReadPointer (channel),
-                                buffer.getNumSamples());
+        processedChunk.copyFrom (channel,
+                                 0,
+                                 buffer.getReadPointer (channel),
+                                 buffer.getNumSamples());
 
-    prepareInputBuffer (buffer,
-                        totalNumInputChannels,
-                        totalNumOutputChannels,
-                        currentSamplesPerBlock);
+    prepareInputBuffer (buffer, totalNumInputChannels, totalNumOutputChannels);
 
-    if (bypassOn.get())
+    if (isFullyBypassed())
     {
         return;
     }
 
-    inputMeterSource.measureBlock (buffer);
-
     // "Downsample" and Bitcrush processing
-    if (crushOn.get())
+    if (isCrushOn)
     {
-        simpleZOH->processBlock (processBuffer,
+        simpleZOH->processBlock (processedChunk,
                                  currentSamplesPerBlock,
                                  totalNumOutputChannels);
 
-        bitCrush->processBlock (processBuffer,
+        bitCrush->processBlock (processedChunk,
                                 currentSamplesPerBlock,
                                 totalNumOutputChannels);
     }
 
-    auto g = compressValue.get();
+    auto g = compressValue;
     for (int i = 0; i < totalNumOutputChannels; ++i)
-        processBuffer.applyGainRamp (i, 0, bufferSize, currentGain, g);
+        processedChunk.applyGainRamp (i, 0, bufferSize, currentGain, g);
     currentGain = g;
 
     // Upsample then do non-linear processing
-    juce::dsp::AudioBlock<float> processBlock (processBuffer);
+    juce::dsp::AudioBlock<float> processBlock (processedChunk);
     juce::dsp::AudioBlock<float> highSampleRateBlock =
         oversampler->processSamplesUp (processBlock);
 
     ffCompressor->process (highSampleRateBlock);
 
-    if (saturateOn.get())
-    {
-        // Clear the buffers if saturate just got turned back on
-        if (!saturateOnState)
-        {
-            saturator->clearBuffers();
-            saturateOnState = true;
-        }
-        saturator->processBlock (highSampleRateBlock);
-    }
+    saturator->processBlock (highSampleRateBlock);
 
-    if (clipOn.get())
+    if (isClipOn)
     {
-        // Clear the buffers if clip just got turned back on
-        if (!clipOnState)
-        {
-            boundedSaturator->clearBuffers();
-            clipOnState = true;
-        }
         boundedSaturator->processBlock (highSampleRateBlock);
     }
 
@@ -409,54 +449,56 @@ void ValentineAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     }
 
     // Apply Makeup
-    auto m = makeupValue.get();
+    auto m = makeupValue;
     for (int i = 0; i < totalNumOutputChannels; ++i)
     {
-        processBuffer.applyGainRamp (i, 0, bufferSize, currentMakeup, m);
+        processedChunk.applyGainRamp (i, 0, bufferSize, currentMakeup, m);
     }
     currentMakeup = m;
 
     // Get and apply mix
-    auto mix = mixValue.get();
-    dryWet.setTargetValue (mix);
     for (int j = 0; j < currentSamplesPerBlock; ++j)
     {
-        const auto currentMix = dryWet.getNextValue();
+        const auto currentMix = dryWet.getNextValue() * activeAmount.getNextValue();
 
         for (int i = 0; i < totalNumOutputChannels; ++i)
         {
-            auto processed = processBuffer.getSample (i, j);
+            auto processed = processedChunk.getSample (i, j);
             auto unprocessed = buffer.getSample (i, j);
 
-            buffer.setSample (i, j, mix * processed + (1.0f - currentMix) * unprocessed);
+            buffer.setSample (i,
+                              j,
+                              currentMix * processed + (1.0f - currentMix) * unprocessed);
         }
     }
-
-    outputMeterSource.measureBlock (buffer);
 }
 
 void ValentineAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer,
                                                     juce::MidiBuffer&)
 {
-    juce::ScopedNoDenormals noDenormals;
+    processWithBypass (buffer, true);
+}
 
-    auto totalNumInputChannels = getTotalNumInputChannels();
-    auto totalNumOutputChannels = getTotalNumOutputChannels();
-    auto currentSamplesPerBlock = buffer.getNumSamples();
+void ValentineAudioProcessor::setBypassed (bool shouldBeBypassed)
+{
+    if (isFullyBypassed() && !shouldBeBypassed)
+    {
+        resetProcessedSignal();
+    }
 
-    prepareInputBuffer (buffer,
-                        totalNumInputChannels,
-                        totalNumOutputChannels,
-                        currentSamplesPerBlock);
+    isBypassed = shouldBeBypassed;
+    activeAmount.setTargetValue (isBypassed ? 0.0f : 1.0f);
+}
+
+bool ValentineAudioProcessor::isFullyBypassed() const
+{
+    return isBypassed && !activeAmount.isSmoothing();
 }
 
 void ValentineAudioProcessor::prepareInputBuffer (juce::AudioBuffer<float>& buffer,
                                                   const int numInputChannels,
-                                                  const int numOutputChannels,
-                                                  const int samplesPerBlock)
+                                                  const int numOutputChannels)
 {
-    buffer.setSize (numOutputChannels, samplesPerBlock, true, true, true);
-
     for (auto i = numInputChannels; i < numOutputChannels; ++i)
         buffer.clear (i, 0, buffer.getNumSamples());
 
@@ -487,87 +529,58 @@ juce::AudioProcessorEditor* ValentineAudioProcessor::createEditor()
 
 //==============================================================================
 
-void ValentineAudioProcessor::parameterChanged (const juce::String& parameter,
-                                                float newValue)
+float ValentineAudioProcessor::getParameterValue (VParameter parameter) const
 {
-    if (parameter == "Crush")
-    {
-        const auto bitCrushIndex = static_cast<int> (VParameter::bitCrush);
-        bitCrush->setParams (juce::jmap (newValue,
-                                         FFCompParameterMin[bitCrushIndex],
-                                         FFCompParameterMax[bitCrushIndex],
-                                         kMaxBits,
-                                         kMinBits));
-    }
-    else if (parameter == "Saturate")
-    {
-        const auto saturateIndex = static_cast<int> (VParameter::saturation);
-        saturator->setParams (juce::jmap (newValue,
-                                          FFCompParameterMin[saturateIndex],
-                                          FFCompParameterMax[saturateIndex],
-                                          kMinSaturationGain,
-                                          kMaxSaturationGain));
-    }
-    else if (parameter == "AttackTime")
-    {
-        ffCompressor->setAttack (newValue);
-    }
-    else if (parameter == "ReleaseTime")
-    {
-        ffCompressor->setRelease (newValue);
-    }
-    else if (parameter == "Ratio")
-    {
-        if (newValue >= FFCompParameterMax[static_cast<size_t> (VParameter::ratio)])
-        {
-            ffCompressor->setRatio (
-                FFCompParameterMax[static_cast<size_t> (VParameter::ratio)]);
-            ffCompressor->setKnee (kKneeMax);
-            ffCompressor->setThreshold (kThresholdMax);
-        }
+    return parameterValues[getParameterIndex (parameter)]->load();
+}
 
-        ffCompressor->setRatio (newValue);
+bool ValentineAudioProcessor::isParameterOn (VParameter parameter) const
+{
+    return getParameterValue (parameter) > 0.5f;
+}
 
-        auto kneeValue = tote_bag::math::piecewiseRemap (kRatioControlPoints,
-                                                         kKneeControlPoints,
-                                                         newValue);
-        ffCompressor->setKnee (kneeValue);
-        auto thresholdValue = tote_bag::math::piecewiseRemap (kRatioControlPoints,
-                                                              kThresholdControlPoints,
-                                                              newValue);
+void ValentineAudioProcessor::updateParameters()
+{
+    const auto bitCrushIndex = getParameterIndex (VParameter::bitCrush);
+    bitCrush->setParams (juce::jmap (getParameterValue (VParameter::bitCrush),
+                                     FFCompParameterMin[bitCrushIndex],
+                                     FFCompParameterMax[bitCrushIndex],
+                                     kMaxBits,
+                                     kMinBits));
 
-        ffCompressor->setThreshold (thresholdValue);
-    }
-    else if (parameter == "Compress")
-    {
-        compressValue.set (juce::Decibels::decibelsToGain (newValue));
-    }
-    else if (parameter == "Mix")
-    {
-        mixValue.set (newValue * .01f);
-    }
-    else if (parameter == "Makeup")
-    {
-        makeupValue.set (juce::Decibels::decibelsToGain (newValue));
-    }
-    else if (parameter == "Bypass")
-    {
-        bypassOn.set (newValue > 0.5f);
-    }
-    else if (parameter == "OutputClipEnable")
-    {
-        clipOn.set (newValue > 0.5f);
-        latencyChanged.set (true);
-    }
-    else if (parameter == "CrushEnable")
-    {
-        crushOn.set (newValue > 0.5f);
-    }
-    else if (parameter == "SaturateEnable")
-    {
-        saturateOn.set (newValue > 0.5f);
-        latencyChanged.set (true);
-    }
+    const auto saturateIndex = getParameterIndex (VParameter::saturation);
+    saturator->setParams (juce::jmap (getParameterValue (VParameter::saturation),
+                                      FFCompParameterMin[saturateIndex],
+                                      FFCompParameterMax[saturateIndex],
+                                      kMinSaturationGain,
+                                      kMaxSaturationGain));
+
+    ffCompressor->setAttack (getParameterValue (VParameter::attack));
+    ffCompressor->setRelease (getParameterValue (VParameter::release));
+
+    const auto ratioValue = getParameterValue (VParameter::ratio);
+    ffCompressor->setRatio (ratioValue);
+
+    const auto kneeValue = tote_bag::math::piecewiseRemap (kRatioControlPoints,
+                                                           kKneeControlPoints,
+                                                           ratioValue);
+    ffCompressor->setKnee (kneeValue);
+
+    const auto thresholdValue = tote_bag::math::piecewiseRemap (kRatioControlPoints,
+                                                                kThresholdControlPoints,
+                                                                ratioValue);
+    ffCompressor->setThreshold (thresholdValue);
+
+    compressValue =
+        juce::Decibels::decibelsToGain (getParameterValue (VParameter::inputGain));
+    makeupValue =
+        juce::Decibels::decibelsToGain (getParameterValue (VParameter::makeupGain));
+    dryWet.setTargetValue (getParameterValue (VParameter::dryWet) * .01f);
+
+    isCrushOn = isParameterOn (VParameter::crushEnable);
+    isClipOn = isParameterOn (VParameter::outputClipEnable);
+    isSaturateOn = isParameterOn (VParameter::saturateEnable);
+    saturator->setEnabled (isSaturateOn);
 }
 
 //==============================================================================
@@ -688,9 +701,8 @@ void ValentineAudioProcessor::updateLatencyCompensation (bool init)
         cleanDelayLine.prepare (delaySpec);
     }
 
-    const auto currentClipperLatency = clipOn.get() ? maximumClipperLatency : 0.0f;
-    const auto currentSaturatorLatency =
-        saturateOn.get() ? maximumSaturatorLatency : 0.0f;
+    const auto currentClipperLatency = isClipOn ? maximumClipperLatency : 0.0f;
+    const auto currentSaturatorLatency = isSaturateOn ? maximumSaturatorLatency : 0.0f;
     const auto currentDelay =
         overSamplingLatency + currentSaturatorLatency + currentClipperLatency;
     const auto processBufferDelay = cleanBufferDelay - currentDelay;

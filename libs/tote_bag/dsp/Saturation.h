@@ -43,6 +43,9 @@ public:
 
     void setParams (float inSaturation);
 
+    /** Fades between the unprocessed and the saturated signal. Starts out enabled. */
+    void setEnabled (bool shouldBeEnabled);
+
     void reset (double sampleRate);
 
     inline float calcGain (float inputSample, float sat);
@@ -123,6 +126,10 @@ private:
     const float gainRampSec {.005f};
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedSat {1.0f};
+
+    bool isEnabled {true};
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturatedAmount {1.0f};
+
     juce::AudioBuffer<float> xState;
     // I guess we're assuming first order ADAA, stereo here.
     std::array<float, 2> antiderivState;

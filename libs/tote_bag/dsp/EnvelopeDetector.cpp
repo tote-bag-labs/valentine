@@ -18,11 +18,14 @@
 EnvelopeDetector::EnvelopeDetector (bool autoReleaseFlag)
     : autoMode (autoReleaseFlag)
 {
+    reset();
 }
 
 void EnvelopeDetector::reset()
 {
-    prevEnv.set (0.0);
+    const auto silenceInDecibels = juce::Decibels::gainToDecibels (0.0);
+
+    prevEnv.set (silenceInDecibels);
     currentGain.set (0.0);
 }
 

@@ -1,0 +1,278 @@
+#include "ProcessorTestHelpers.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include <limits>
+#include <utility>
+
+constexpr auto largestInaudibleStep = 0.01f;
+
+static void playLoudSignal (ValentineAudioProcessor& processor)
+{
+    constexpr auto loudLevel = 0.9f;
+
+    auto signal = makeConstantSignal (loudLevel, 0.1);
+    processInBlocks (processor, signal);
+}
+
+TEST_CASE ("Moving Mix does not click", "[processor]")
+{
+    constexpr auto inputLevel = 0.25f;
+    constexpr auto outputGainDecibels = 12.0f;
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::makeupGain, outputGainDecibels);
+    prepareProcessor (processor);
+
+    const auto signal = makeConstantSignal (inputLevel, 2.0);
+    const auto largestMixStep =
+        largestStepAfterChange (processor, VParameter::dryWet, 0.0f, signal);
+
+    REQUIRE (largestMixStep < largestInaudibleStep);
+}
+
+TEST_CASE ("A block larger than prepared sounds the same as small blocks", "[processor]")
+{
+    constexpr auto inputLevel = 0.5f;
+    constexpr auto oversizedSamplesPerBlock = 10 * testSamplesPerBlock + 1;
+    const auto preparedSamplesPerBlock = GENERATE (0, testSamplesPerBlock);
+    const auto smallSamplesPerBlock = std::max (1, preparedSamplesPerBlock);
+    CAPTURE (preparedSamplesPerBlock);
+
+    const auto render = [] (int announcedSamplesPerBlock, int samplesPerBlock) {
+        ValentineAudioProcessor processor;
+        prepareProcessor (processor, testSampleRate, announcedSamplesPerBlock);
+
+        auto signal = makeConstantSignal (inputLevel, 0.1);
+        processInBlocks (processor, signal, samplesPerBlock);
+
+        return signal;
+    };
+
+    REQUIRE (render (preparedSamplesPerBlock, oversizedSamplesPerBlock)
+             == render (smallSamplesPerBlock, smallSamplesPerBlock));
+}
+
+TEST_CASE ("Moving Ratio does not click", "[processor]")
+{
+    constexpr auto inputLevel = 0.5f;
+
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+
+    const auto signal = makeConstantSignal (inputLevel, 2.0);
+    const auto largestRatioStep =
+        largestStepAfterChange (processor, VParameter::ratio, 1.0f, signal);
+
+    REQUIRE (largestRatioStep < largestInaudibleStep);
+}
+
+TEST_CASE ("Switching Saturate or Bypass does not click", "[processor]")
+{
+    constexpr auto inputLevel = 0.5f;
+    const auto parameter = GENERATE (VParameter::saturateEnable, VParameter::bypass);
+    const auto valueAfterSwitch = GENERATE (0.0f, 1.0f);
+    CAPTURE (tote_bag::valentine::parameterID (parameter), valueAfterSwitch);
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::saturation, 10.0f);
+    setParameter (processor, parameter, 1.0f - valueAfterSwitch);
+    prepareProcessor (processor);
+
+    const auto signal = makeConstantSignal (inputLevel, 2.0);
+    const auto largestSwitchStep =
+        largestStepAfterChange (processor, parameter, valueAfterSwitch, signal);
+
+    REQUIRE (largestSwitchStep < largestInaudibleStep);
+}
+
+TEST_CASE ("Bypassing in the host does not click", "[processor]")
+{
+    constexpr auto inputLevel = 0.5f;
+
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+    auto signal = makeConstantSignal (inputLevel, 2.0);
+    processInBlocks (processor, signal);
+    const auto lastSampleBeforeBypass = getLastSample (signal);
+
+    auto block = makeConstantSignal (inputLevel, 0.001);
+    juce::MidiBuffer midiMessages;
+    processor.processBlockBypassed (block, midiMessages);
+
+    REQUIRE (std::abs (block.getSample (0, 0) - lastSampleBeforeBypass)
+             < largestInaudibleStep);
+}
+
+TEST_CASE ("Leaving bypass plays no old audio", "[processor]")
+{
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+    playLoudSignal (processor);
+
+    const auto silence = makeConstantSignal (0.0f, 0.1);
+    setParameter (processor, VParameter::bypass, 1.0f);
+    playLoudSignal (processor);
+    auto bypassedSilence = silence;
+    processInBlocks (processor, bypassedSilence);
+
+    setParameter (processor, VParameter::bypass, 0.0f);
+    auto output = silence;
+    processInBlocks (processor, output);
+
+    REQUIRE (output == silence);
+}
+
+TEST_CASE ("Playback starts at the set Mix", "[processor]")
+{
+    constexpr auto inputLevel = 0.25f;
+    constexpr auto outputGainDecibels = -24.0f;
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::makeupGain, outputGainDecibels);
+    setParameter (processor, VParameter::dryWet, 100.0f);
+    prepareProcessor (processor);
+
+    auto signal = makeConstantSignal (inputLevel, 0.01);
+    processInBlocks (processor, signal);
+
+    const auto lastSample = getLastSample (signal);
+
+    REQUIRE (lastSample < inputLevel / 2.0f);
+}
+
+TEST_CASE ("Playback starts at the set gains", "[processor]")
+{
+    constexpr auto inputLevel = 0.25f;
+    constexpr auto gainDecibels = -21.0f;
+    // The gain ramp lasts one block, which has to outlast the latency to be heard.
+    constexpr auto longSamplesPerBlock = 512;
+    const auto parameter = GENERATE (VParameter::inputGain, VParameter::makeupGain);
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, parameter, gainDecibels);
+    prepareProcessor (processor, testSampleRate, longSamplesPerBlock);
+
+    auto signal = makeConstantSignal (inputLevel, 0.01);
+    processInBlocks (processor, signal, longSamplesPerBlock);
+
+    REQUIRE (signal.getMagnitude (0, signal.getNumSamples()) < inputLevel / 2.0f);
+}
+
+TEST_CASE ("Moving Saturate ramps over five milliseconds", "[processor]")
+{
+    constexpr auto inputLevel = 0.05f;
+    constexpr auto smallestUnfinishedDifference = 0.003f;
+    constexpr auto largestFinishedDifference = 0.001f;
+
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+    auto settlingSignal = makeConstantSignal (inputLevel, 1.0);
+    processInBlocks (processor, settlingSignal);
+
+    setParameter (processor, VParameter::saturation, 10.0f);
+    auto signal = makeConstantSignal (inputLevel, 0.1);
+    processInBlocks (processor, signal);
+
+    const auto getLevelAfter = [&] (double seconds) {
+        const auto samplesIntoRamp = juce::roundToInt (seconds * testSampleRate);
+        return signal.getSample (0, processor.getLatencySamples() + samplesIntoRamp);
+    };
+    const auto unfinishedLevel = getLevelAfter (0.004);
+    const auto finishedLevel = getLevelAfter (0.005);
+    const auto finalLevel = getLastSample (signal);
+
+    REQUIRE (std::abs (finalLevel - unfinishedLevel) > smallestUnfinishedDifference);
+    REQUIRE (std::abs (finalLevel - finishedLevel) < largestFinishedDifference);
+}
+
+TEST_CASE ("The output recovers from a bad input sample", "[processor]")
+{
+    using FloatLimits = std::numeric_limits<float>;
+
+    constexpr auto inputLevel = 0.25f;
+    constexpr auto largestLevelError = 0.01f;
+    const auto badSample = GENERATE (FloatLimits::quiet_NaN(),
+                                     FloatLimits::infinity(),
+                                     1.0e30f,
+                                     1.0e38f,
+                                     FloatLimits::max());
+    const auto crushEnable = GENERATE (0.0f, 1.0f);
+    CAPTURE (badSample, crushEnable);
+
+    const auto getFinalLevel = [crushEnable] (float firstSample) {
+        ValentineAudioProcessor processor;
+        setParameter (processor, VParameter::crushEnable, crushEnable);
+        setParameter (processor, VParameter::inputGain, 48.0f);
+        setParameter (processor, VParameter::saturation, 10.0f);
+        setParameter (processor, VParameter::makeupGain, 21.0f);
+        prepareProcessor (processor);
+
+        auto signal = makeConstantSignal (inputLevel, 5.0);
+        signal.setSample (0, 0, firstSample);
+        processInBlocks (processor, signal);
+
+        return getLastSample (signal);
+    };
+
+    const auto undisturbedLevel = getFinalLevel (inputLevel);
+
+    REQUIRE_THAT (getFinalLevel (badSample),
+                  Catch::Matchers::WithinRel (undisturbedLevel, largestLevelError));
+}
+
+TEST_CASE ("A reset silences the audio that was playing", "[processor]")
+{
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+    playLoudSignal (processor);
+    processor.reset();
+
+    const auto silence = makeConstantSignal (0.0f, 0.1);
+    auto output = silence;
+    processInBlocks (processor, output);
+
+    REQUIRE (output == silence);
+}
+
+TEST_CASE ("Every parameter changes the sound during playback", "[processor]")
+{
+    constexpr auto loudLevel = 0.5f;
+    constexpr auto quietLevel = 0.1f;
+    constexpr auto crushOn = 1.0f;
+
+    using ParameterChange = std::pair<VParameter, float>;
+    const auto [parameter, value] =
+        GENERATE (ParameterChange {VParameter::bitCrush, 10.0f},
+                  ParameterChange {VParameter::crushEnable, 0.0f},
+                  ParameterChange {VParameter::inputGain, 12.0f},
+                  ParameterChange {VParameter::saturation, 10.0f},
+                  ParameterChange {VParameter::saturateEnable, 0.0f},
+                  ParameterChange {VParameter::ratio, 20.0f},
+                  ParameterChange {VParameter::attack, 50.0f},
+                  ParameterChange {VParameter::release, 10.0f},
+                  ParameterChange {VParameter::makeupGain, 12.0f},
+                  ParameterChange {VParameter::dryWet, 0.0f},
+                  ParameterChange {VParameter::bypass, 1.0f},
+                  ParameterChange {VParameter::outputClipEnable, 0.0f});
+    CAPTURE (tote_bag::valentine::parameterID (parameter));
+
+    const auto render = [] (VParameter changedParameter, float newValue) {
+        ValentineAudioProcessor processor;
+        setParameter (processor, VParameter::crushEnable, crushOn);
+        prepareProcessor (processor);
+        setParameter (processor, changedParameter, newValue);
+
+        auto loudSignal = makeConstantSignal (loudLevel, 0.1);
+        processInBlocks (processor, loudSignal);
+        auto quietSignal = makeConstantSignal (quietLevel, 0.1);
+        processInBlocks (processor, quietSignal);
+
+        return quietSignal;
+    };
+    const auto unchangedSignal = render (VParameter::crushEnable, crushOn);
+
+    REQUIRE (render (parameter, value) != unchangedSignal);
+}

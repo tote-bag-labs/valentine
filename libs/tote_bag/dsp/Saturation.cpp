@@ -25,23 +25,34 @@ void Saturation::setParams (float inSaturation)
     smoothedSat.setTargetValue (inSaturation);
 }
 
+void Saturation::setEnabled (bool shouldBeEnabled)
+{
+    isEnabled = shouldBeEnabled;
+    saturatedAmount.setTargetValue (isEnabled ? 1.0f : 0.0f);
+}
+
 void Saturation::reset (double sampleRate)
 {
     smoothedSat.reset (sampleRate, gainRampSec);
+    saturatedAmount.reset (sampleRate, gainRampSec);
     clearBuffers();
 }
 
 void Saturation::clearBuffers()
 {
+    const auto antiderivativeAtZero = saturationType == Type::inverseHyperbolicSineInterp
+                                          ? invHypeSineAntiDeriv (0.0f)
+                                          : hyperTanFirstAntiDeriv (0.0f);
+
     xState.clear();
-    antiderivState.fill (0.0);
+    antiderivState.fill (antiderivativeAtZero);
 }
 
 inline float Saturation::calcGain (float inputSample, float sat)
 {
     return ((inputSample >= 0.0f && asymmetry > 0.0f)
             || (inputSample < 0.0f && asymmetry < 0.0f))
-               ? sat * (1.0f + 4.0f * abs (asymmetry))
+               ? sat * (1.0f + 4.0f * std::abs (asymmetry))
                : sat;
 }
 
@@ -58,7 +69,7 @@ inline float Saturation::inverseHyperbolicSineInterp (float x, size_t channel)
 
     auto antiDeriv = invHypeSineAntiDeriv (x);
     auto output = 0.0f;
-    if (abs (diff) < 1.0e-4f)
+    if (std::abs (diff) < 1.0e-4f)
     {
         auto input = (x + stateSample) / 2.f;
         output = std::asinh (input);
@@ -99,7 +110,7 @@ inline float Saturation::interpolatedHyperbolicTangent (float x, size_t channel)
     auto output = 0.0f;
     auto antiDeriv = hyperTanFirstAntiDeriv (x);
 
-    if (abs (diff) < 1.0e-6f)
+    if (std::abs (diff) < 1.0e-6f)
     {
         auto input = (x + stateSample) / 2.f;
         output = std::tanh (input);
@@ -155,19 +166,27 @@ inline float Saturation::processSample (float inputSample, size_t channel, float
 
 void Saturation::processBlock (juce::dsp::AudioBlock<float>& inAudio)
 {
+    if (!isEnabled && !saturatedAmount.isSmoothing())
+    {
+        return;
+    }
+
     auto numChannels = inAudio.getNumChannels();
     auto samplesPerBlock = inAudio.getNumSamples();
 
     for (size_t i = 0; i < samplesPerBlock; ++i)
     {
+        const auto saturation = smoothedSat.getNextValue();
+        const auto currentAmount = saturatedAmount.getNextValue();
+
         for (size_t j = 0; j < numChannels; ++j)
         {
             auto input = inAudio.getChannelPointer (j);
             auto x = input[i];
 
-            auto y = processSample (x, j, smoothedSat.getNextValue());
+            auto y = processSample (x, j, saturation);
 
-            input[i] = y;
+            input[i] = currentAmount * y + (1.0f - currentAmount) * x;
         }
     }
 }

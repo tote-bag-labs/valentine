@@ -25,17 +25,16 @@
 /**
 */
 
-class ValentineAudioProcessor : public juce::AudioProcessor,
-                                public juce::AudioProcessorValueTreeState::Listener
+class ValentineAudioProcessor : public juce::AudioProcessor
 {
 public:
     //==============================================================================
     ValentineAudioProcessor();
-    ~ValentineAudioProcessor() override;
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
+    void reset() override;
 
 #ifndef JucePlugin_PreferredChannelConfigurations
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
@@ -64,20 +63,17 @@ public:
     void changeProgramName (int, const juce::String&) override;
 
     //==============================================================================
-    void parameterChanged (const juce::String& parameter, float newValue) override;
     void initializeParams (double sampleRate);
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
     void initializeDSP();
 
-    /** Prepares an input buffer for processing, accounting for possible changes
-        to number of input or output channels, block size. Also delays the input buffer
-        by the latency reported by the oversampler.
+    /** Prepares an input buffer for processing by clearing output channels that have
+        no input. Also delays the input buffer by the latency reported by the oversampler.
      */
     void prepareInputBuffer (juce::AudioBuffer<float>& buffer,
                              const int numInputChannels,
-                             const int numOutputChannels,
-                             const int samplesPerBlock);
+                             const int numOutputChannels);
 
     /** Returns the saved GUI width. Used by Editor to decide what dimesions
         to use during construction.
@@ -115,7 +111,28 @@ public:
     }
 
 private:
+    float getParameterValue (VParameter parameter) const;
+    bool isParameterOn (VParameter parameter) const;
+
+    /** Hands the current parameter values to the DSP, whose state is not thread-safe.
+     *  Call it only from prepareToPlay() and at the start of a block.
+     */
+    void updateParameters();
+
+    void resetProcessedSignal();
+
+    /** Fades between the processed and the dry signal when bypass changes. */
+    void processWithBypass (juce::AudioBuffer<float>& buffer, bool shouldBeBypassed);
+
+    /** Processes at most as many samples as processBuffer holds. */
+    void processChunk (juce::AudioBuffer<float>& buffer);
+
+    void setBypassed (bool shouldBeBypassed);
+    bool isFullyBypassed() const;
+
     ToteBagPresetManager presetManager;
+
+    std::array<std::atomic<float>*, numParams> parameterValues {};
 
     /** Finds and sets the correct processing delay for compensate for latency
      *  caused by processing.
@@ -151,11 +168,6 @@ private:
      */
     float overSamplingLatency = 0.0f;
 
-    /** Triggers latency recalculation if true.
-     *  Changes to processing that change latency should set this true as well.
-     */
-    juce::Atomic<bool> latencyChanged = false;
-
     using LatencyCompensation =
         juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd>;
     LatencyCompensation processedDelayLine;
@@ -163,6 +175,8 @@ private:
 
     using SmoothedFloat = juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>;
     SmoothedFloat dryWet;
+    SmoothedFloat activeAmount {1.0f};
+    bool isBypassed {false};
     std::array<SmoothedFloat, 2> processedDelayTime;
 
     FFAU::LevelMeterSource inputMeterSource;
@@ -184,24 +198,15 @@ private:
             FFCompParameterDefaults[getParameterIndex (VParameter::makeupGain)])};
 
     // compress and makeup are addressed in dB, interface-wise, but handled linearly here
-    juce::Atomic<float> compressValue {juce::Decibels::decibelsToGain (
-        FFCompParameterDefaults[getParameterIndex (VParameter::inputGain)])},
-        mixValue {1.0f},
-        makeupValue {juce::Decibels::decibelsToGain (
-            FFCompParameterDefaults[getParameterIndex (VParameter::makeupGain)])},
-        currentWidth {0.0f}, currentHeight {0.0f};
+    float compressValue {1.0f}, makeupValue {1.0f};
+
+    juce::Atomic<float> currentWidth {0.0f}, currentHeight {0.0f};
 
     juce::Atomic<int> savedWidth {0};
 
-    juce::Atomic<bool> crushOn {false};
-    juce::Atomic<bool> bypassOn {false};
-    juce::Atomic<bool> clipOn {
-        FFCompParameterDefaults[static_cast<size_t> (VParameter::outputClipEnable)]
-        > 0.5f};
-    bool clipOnState = clipOn.get();
-    juce::Atomic<bool> saturateOn =
-        FFCompParameterDefaults[static_cast<size_t> (VParameter::saturateEnable)] > 0.5f;
-    bool saturateOnState = saturateOn.get();
+    bool isCrushOn {false};
+    bool isClipOn {false};
+    bool isSaturateOn {false};
 
     // This is used for, yes you guessed it, processing
     juce::AudioBuffer<float> processBuffer;

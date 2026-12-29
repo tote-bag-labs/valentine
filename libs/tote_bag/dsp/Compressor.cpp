@@ -17,6 +17,10 @@ Compressor::Compressor (bool autoRelease)
 void Compressor::setSampleRate (double inSampleRate)
 {
     levelDetector.setSampleRate (inSampleRate);
+
+    ratio.reset (inSampleRate, kGainCurveRampSeconds);
+    knee.reset (inSampleRate, kGainCurveRampSeconds);
+    threshold.reset (inSampleRate, kGainCurveRampSeconds);
 }
 
 void Compressor::setMeterSource (FFAU::LevelMeterSource* source)
@@ -37,23 +41,26 @@ void Compressor::setRelease (float inRelease)
 
 void Compressor::setRatio (float inRatio)
 {
-    ratio.set (inRatio);
+    ratio.setTargetValue (inRatio);
 }
 
 void Compressor::setKnee (float inKnee)
 {
-    knee.set (inKnee);
+    knee.setTargetValue (inKnee);
 }
 
 void Compressor::setThreshold (float inThreshold)
 {
-    threshold.set (inThreshold);
+    threshold.setTargetValue (inThreshold);
 }
 
-void Compressor::reset (int samplesPerBlock)
+void Compressor::setMaximumSamplesPerBlock (int maximumSamplesPerBlock)
 {
-    analysisSignal.setSize (1, samplesPerBlock, false, false, true);
-    analysisSignal.clear();
+    analysisSignal.setSize (1, maximumSamplesPerBlock, false, false, true);
+}
+
+void Compressor::reset()
+{
     levelDetector.reset();
 }
 
@@ -82,15 +89,15 @@ inline void Compressor::makeMonoSidechain (const juce::dsp::AudioBlock<float>& i
 
 inline float Compressor::calculateGain (float inputSample)
 {
-    auto T = threshold.get();
+    auto T = threshold.getNextValue();
     jassert (T != -1.0f);
 
-    auto W = knee.get();
+    auto W = knee.getNextValue();
     jassert (W != -1.0f);
 
     auto overshoot = inputSample - T;
     auto doubleOvershoot = 2.0f * overshoot;
-    auto R = ratio.get();
+    auto R = ratio.getNextValue();
     auto cvOutput = 0.0f;
 
     if (W > 0.0f)
@@ -100,7 +107,7 @@ inline float Compressor::calculateGain (float inputSample)
             cvOutput = inputSample;
         }
 
-        else if (abs (doubleOvershoot) <= W)
+        else if (std::abs (doubleOvershoot) <= W)
         {
             cvOutput =
                 inputSample
@@ -121,7 +128,7 @@ inline float Compressor::calculateGain (float inputSample)
 
 inline float Compressor::getMakeupGain()
 {
-    return -threshold.get() * (1.0f / ratio.get() - 1.0f) / 2.0f;
+    return -threshold.getTargetValue() * (1.0f / ratio.getTargetValue() - 1.0f) / 2.0f;
 }
 
 void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
@@ -130,10 +137,13 @@ void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
     auto numSamples = inAudio.getNumSamples();
     auto numChannels = inAudio.getNumChannels();
 
+    auto* reductionMeter = meterSource.get();
+
     auto sidechain = analysisSignal.getWritePointer (0);
     for (size_t sample = 0; sample < numSamples; sample++)
     {
-        auto controlVoltage = juce::Decibels::gainToDecibels (abs (sidechain[sample]));
+        auto controlVoltage =
+            juce::Decibels::gainToDecibels (std::abs (sidechain[sample]));
         // TODO: level detector methods should be float or templated
         controlVoltage = static_cast<float> (
             levelDetector.processSampleDecoupledBranched (controlVoltage));
@@ -141,7 +151,10 @@ void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
         controlVoltage = calculateGain (controlVoltage);
         controlVoltage = juce::Decibels::decibelsToGain (controlVoltage);
 
-        meterSource->setReductionLevel (controlVoltage);
+        if (reductionMeter != nullptr)
+        {
+            reductionMeter->setReductionLevel (controlVoltage);
+        }
 
         sidechain[sample] = controlVoltage;
     }
