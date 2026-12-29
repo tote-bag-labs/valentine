@@ -81,7 +81,7 @@ TEST_CASE ("Next power of two", "[DSP Utils]")
     REQUIRE (nextPower == 256);
 }
 
-TEST_CASE ("nextPow2 returns every power of two unchanged", "[DSP Utils][!shouldfail]")
+TEST_CASE ("nextPow2 returns every power of two unchanged", "[DSP Utils]")
 {
     const auto exponent = GENERATE (range (0, 31));
     const auto powerOfTwo = 1 << exponent;

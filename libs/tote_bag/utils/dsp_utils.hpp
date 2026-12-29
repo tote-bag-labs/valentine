@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <bit>
 #include <cassert>
 #include <cmath>
 #include <limits>
@@ -78,7 +79,7 @@ FloatType fastClip (FloatType x, FloatType minimumValue, FloatType maximumValue)
  */
 inline int nextPow2 (int x)
 {
-    return static_cast<int> ((std::pow (2, std::ceil (std::log (x) / std::log (2)))));
+    return static_cast<int> (std::bit_ceil (static_cast<unsigned int> (x)));
 }
 
 } // namespace dsp_utils
