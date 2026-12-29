@@ -25,16 +25,8 @@ public:
 
     void setSampleRate (double inSampleRate);
 
-    void setParams (float inAttack,
-                    float inRelease,
-                    float inRatio,
-                    float inThreshold,
-                    float inKnee);
-
     void makeMonoSidechain (const juce::dsp::AudioBlock<float>& inAudio,
                             juce::AudioBuffer<float>& scSignal);
-
-    void makeKneeCoeffs();
 
     float calculateGain (float analysisSample);
 

@@ -24,8 +24,6 @@ public:
 
     void setSampleRate (double inSampleRate);
 
-    void setParams (double inAttack, double inRelease);
-
     void setTimeConstant (double inTime, bool attack);
 
     /** returns a release coefficient depending on whether or not the envelope
@@ -35,8 +33,6 @@ public:
     double getReleaseCoefficient();
 
     double processSampleDecoupledBranched (double inputSample);
-
-    void updateAutoReleaseCounter (bool advance);
 
     void updateCurrentGain (double inGain);
 
