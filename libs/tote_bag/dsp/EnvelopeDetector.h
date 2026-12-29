@@ -34,6 +34,9 @@ public:
 
     double processSampleDecoupledBranched (double inputSample);
 
+    /** Replaces each sample by the envelope after it. */
+    void processBlockDecoupledBranched (float* samples, size_t numSamples);
+
     void updateCurrentGain (double inGain);
 
     /** sets the time coefficients used in envelope detector

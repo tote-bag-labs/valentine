@@ -89,3 +89,25 @@ double EnvelopeDetector::processSampleDecoupledBranched (double inputSample)
 
     return smoothedSample;
 }
+
+void EnvelopeDetector::processBlockDecoupledBranched (float* samples, size_t numSamples)
+{
+    const auto attack = tauAttack.get();
+    const auto release = tauRelease.get();
+    auto envelope = prevEnv.get();
+
+    for (size_t index = 0; index < numSamples; ++index)
+    {
+        const double input = samples[index];
+
+        // Every sample has to wait for the envelope before it. Computing both cases ahead
+        // of the choice keeps that wait short.
+        const auto risingEnvelope = attack * envelope + (1.0 - attack) * input;
+        const auto fallingEnvelope = release * envelope + (1.0 - release) * input;
+        envelope = input > envelope ? risingEnvelope : fallingEnvelope;
+
+        samples[index] = static_cast<float> (envelope);
+    }
+
+    prevEnv.set (envelope);
+}
