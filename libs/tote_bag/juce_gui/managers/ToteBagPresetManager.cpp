@@ -12,8 +12,107 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor)
+namespace
+{
+bool writeContent (const juce::File& file, const juce::MemoryBlock& content)
+{
+    {
+        juce::FileOutputStream stream (file);
+        stream.write (content.getData(), content.getSize());
+        stream.flush();
+
+        if (stream.failedToOpen() || stream.getStatus().failed())
+        {
+            return false;
+        }
+    }
+
+    // The stream does not report a write that stopped partway.
+    const auto writtenSize = static_cast<size_t> (file.getSize());
+    return writtenSize == content.getSize();
+}
+
+bool replaceFileContent (const juce::File& file, const juce::MemoryBlock& content)
+{
+    // A name made from the preset's could be too long for the file system. With the preset
+    // extension, a file left behind by a killed process would be listed as a preset.
+    const auto temporaryName = juce::Uuid().toString() + ".tmp";
+    const juce::TemporaryFile temporaryFile (file, file.getSiblingFile (temporaryName));
+
+    return writeContent (temporaryFile.getFile(), content)
+           && temporaryFile.overwriteTargetFileWithTemporary();
+}
+
+std::unique_ptr<juce::XmlElement> parseState (const juce::MemoryBlock& state)
+{
+    return juce::AudioProcessor::getXmlFromBinary (state.getData(),
+                                                   static_cast<int> (state.getSize()));
+}
+
+std::unique_ptr<juce::XmlElement> readPreset (const juce::File& file)
+{
+    juce::FileInputStream stream (file);
+
+    if (!stream.openedOk())
+    {
+        return nullptr;
+    }
+
+    juce::MemoryBlock content;
+    stream.readIntoMemoryBlock (content);
+    return parseState (content);
+}
+
+std::unique_ptr<juce::XmlElement> getProcessorState (juce::AudioProcessor& processor)
+{
+    juce::MemoryBlock state;
+    processor.getStateInformation (state);
+    return parseState (state);
+}
+
+void setProcessorState (juce::AudioProcessor& processor, const juce::XmlElement& newState)
+{
+    juce::MemoryBlock state;
+    juce::AudioProcessor::copyXmlToBinary (newState, state);
+    processor.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+}
+
+void keepCurrentParameter (const juce::String& parameterId,
+                           const juce::XmlElement& currentState,
+                           juce::XmlElement& preset)
+{
+    const juce::StringRef idAttribute = "id";
+    const auto* currentParameter =
+        currentState.getChildByAttribute (idAttribute, parameterId);
+    jassert (currentParameter != nullptr);
+
+    preset.removeChildElement (preset.getChildByAttribute (idAttribute, parameterId),
+                               true);
+    preset.addChildElement (new juce::XmlElement (*currentParameter));
+}
+
+juce::File withPresetExtension (const juce::File& file)
+{
+    const juce::String extension (static_cast<std::string> (presetFileExtension));
+
+    return file.hasFileExtension (extension)
+               ? file
+               : file.getSiblingFile (file.getFileName() + extension);
+}
+
+juce::File getFileToSaveTo (const juce::File& chosenFile)
+{
+    const auto presetFile = withPresetExtension (chosenFile);
+
+    // The dialog asked about replacing the chosen name, not the name with the extension.
+    return presetFile == chosenFile ? presetFile : presetFile.getNonexistentSibling();
+}
+}
+
+ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor,
+                                            const juce::String& inBypassParameterId)
     : processor (inProcessor)
+    , bypassParameterId (inBypassParameterId)
 {
     presetDirectory = juce::File (
         (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory))
@@ -21,27 +120,37 @@ ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor)
         + static_cast<std::string> (directorySeparator) + "Tote Bag"
         + static_cast<std::string> (directorySeparator) + processor->getName());
 
-    // checks if preset directory is there—if not, it creates the directory
-    if (!presetDirectory.exists())
-        presetDirectory.createDirectory();
+    updatePresetList();
+}
 
+void ToteBagPresetManager::setPresetDirectory (const juce::File& newPresetDirectory)
+{
+    presetDirectory = newPresetDirectory;
     updatePresetList();
 }
 
 void ToteBagPresetManager::savePresetToFile()
 {
-    const juce::String currentPresetPath = presetDirectory.getFullPathName()
-                                           + static_cast<std::string> (directorySeparator)
-                                           + currentPresetName;
+    presetDirectory.createDirectory();
 
-    juce::FileChooser chooser ("Save a file: ",
-                               juce::File (currentPresetPath),
-                               static_cast<std::string> (presetFileExtensionWildcard));
+    const juce::String currentPresetPath =
+        presetDirectory.getFullPathName() + static_cast<std::string> (directorySeparator)
+        + getCurrentPresetName() + static_cast<std::string> (presetFileExtension);
 
-    if (chooser.browseForFileToSave (true))
-    {
-        savePreset (chooser.getResult());
-    }
+    fileChooser = std::make_unique<juce::FileChooser> (
+        "Save a file: ",
+        juce::File (currentPresetPath),
+        static_cast<std::string> (presetFileExtensionWildcard));
+
+    fileChooser->launchAsync (juce::FileBrowserComponent::saveMode
+                                  | juce::FileBrowserComponent::canSelectFiles
+                                  | juce::FileBrowserComponent::warnAboutOverwriting,
+                              [this] (const juce::FileChooser& chooser) {
+                                  if (chooser.getResult() != juce::File())
+                                  {
+                                      savePreset (chooser.getResult());
+                                  }
+                              });
 }
 
 void ToteBagPresetManager::loadPresetFromFile()
@@ -50,58 +159,79 @@ void ToteBagPresetManager::loadPresetFromFile()
 
     if (currentPresetDirectory.isNotEmpty())
     {
-        juce::FileChooser chooser (
+        fileChooser = std::make_unique<juce::FileChooser> (
             "Load a file: ",
             juce::File (currentPresetDirectory),
             static_cast<std::string> (presetFileExtensionWildcard));
 
-        if (chooser.browseForFileToOpen())
-        {
-            loadPreset (chooser.getResult());
-        }
+        fileChooser->launchAsync (juce::FileBrowserComponent::openMode
+                                      | juce::FileBrowserComponent::canSelectFiles,
+                                  [this] (const juce::FileChooser& chooser) {
+                                      if (chooser.getResult() != juce::File())
+                                      {
+                                          loadPreset (chooser.getResult());
+                                      }
+                                  });
     }
 }
 
-void ToteBagPresetManager::loadPreset (juce::File presetToLoad)
+bool ToteBagPresetManager::loadPreset (juce::File presetToLoad)
 {
-    // if preset successfully loads, save its name and index
-    juce::MemoryBlock presetBinary;
-    if (presetToLoad.loadFileAsData (presetBinary))
-    {
-        currentPresetName = presetToLoad.getFileNameWithoutExtension();
+    const auto preset = readPreset (presetToLoad);
+    const auto currentState = getProcessorState (*processor);
 
-        // current preset name is set my set State Info
-        processor->setStateInformation (presetBinary.getData(),
-                                        static_cast<int> (presetBinary.getSize()));
+    if (preset == nullptr || !preset->hasTagName (currentState->getTagName()))
+    {
+        return false;
     }
+
+    keepCurrentParameter (bypassParameterId, *currentState, *preset);
+
+    setProcessorState (*processor, *preset);
+
+    // The state contains the name the preset was first saved under.
+    setLastChosenPresetName (presetToLoad.getFileNameWithoutExtension());
+    return true;
 }
 
-void ToteBagPresetManager::loadPreset (int index)
+bool ToteBagPresetManager::loadPreset (int index)
 {
     auto presetToLoad = juce::File (
         presetDirectory.getFullPathName() + static_cast<std::string> (directorySeparator)
         + getPresetName (index) + static_cast<std::string> (presetFileExtension));
-    loadPreset (presetToLoad);
+    return loadPreset (presetToLoad);
 }
 
 void ToteBagPresetManager::loadNextPreset()
 {
-    auto newPresetIndex = mCurrentPresetIndex + 1;
-    if (newPresetIndex > presetList.size() - 1)
-    {
-        newPresetIndex = 0;
-    }
-    loadPreset (newPresetIndex);
+    updatePresetList();
+
+    const auto currentPresetIndex = presetList.indexOf (getCurrentPresetName());
+    loadClosestPreset (currentPresetIndex, 1);
 }
 
 void ToteBagPresetManager::loadPreviousPreset()
 {
-    auto newPresetIndex = mCurrentPresetIndex - 1;
-    if (newPresetIndex < 0)
+    updatePresetList();
+
+    const auto currentPresetIndex = presetList.indexOf (getCurrentPresetName());
+    const auto startIndex = juce::jmax (0, currentPresetIndex);
+    loadClosestPreset (startIndex, -1);
+}
+
+void ToteBagPresetManager::loadClosestPreset (int startIndex, int indexStep)
+{
+    const auto numberOfPresets = presetList.size();
+
+    for (int stepCount = 1; stepCount <= numberOfPresets; ++stepCount)
     {
-        newPresetIndex = presetList.size() - 1;
+        const auto index = startIndex + stepCount * indexStep + numberOfPresets;
+
+        if (loadPreset (index % numberOfPresets))
+        {
+            return;
+        }
     }
-    loadPreset (newPresetIndex);
 }
 
 const juce::String ToteBagPresetManager::getPresetName (int inPresetIndex)
@@ -111,12 +241,8 @@ const juce::String ToteBagPresetManager::getPresetName (int inPresetIndex)
 
 const juce::String ToteBagPresetManager::getCurrentPresetName()
 {
+    const juce::ScopedLock lock (currentPresetNameLock);
     return currentPresetName;
-}
-
-int ToteBagPresetManager::getCurrentPresetIndex()
-{
-    return mCurrentPresetIndex;
 }
 
 const int ToteBagPresetManager::getNumberOfPresets()
@@ -126,8 +252,8 @@ const int ToteBagPresetManager::getNumberOfPresets()
 
 void ToteBagPresetManager::setLastChosenPresetName (juce::String newPresetName)
 {
+    const juce::ScopedLock lock (currentPresetNameLock);
     currentPresetName = newPresetName;
-    mCurrentPresetIndex = findPresetIndex (currentPresetName);
 }
 
 void ToteBagPresetManager::createDefaultPreset()
@@ -144,26 +270,26 @@ void ToteBagPresetManager::createDefaultPreset()
         parameter->setValueNotifyingHost (defaultValue);
     }
 
-    currentPresetName = "Untitled";
+    setLastChosenPresetName ("Untitled");
 }
 
-void ToteBagPresetManager::savePreset (juce::File presetFile)
+void ToteBagPresetManager::savePreset (juce::File chosenFile)
 {
-    // check if the file passed in actually exists. if not, create it
-    if (!presetFile.exists())
-        presetFile.create();
-    else
-        presetFile.deleteFile();
+    const auto presetFile = getFileToSaveTo (chosenFile);
+    const auto previousPresetName = getCurrentPresetName();
 
-    // update preset name for GUI display
-    currentPresetName = presetFile.getFileNameWithoutExtension();
+    // the saved state includes the preset name
+    setLastChosenPresetName (presetFile.getFileNameWithoutExtension());
 
     // allocate memory on the stack, and fill it with our preset data
     juce::MemoryBlock destinationData;
     processor->getStateInformation (destinationData);
 
-    // write the preset data to file
-    presetFile.appendData (destinationData.getData(), destinationData.getSize());
+    if (!replaceFileContent (presetFile, destinationData))
+    {
+        setLastChosenPresetName (previousPresetName);
+        return;
+    }
 
     updatePresetList();
 
@@ -185,18 +311,8 @@ void ToteBagPresetManager::updatePresetList()
 
     for (auto entry : directoryIterator)
         presetList.add (entry.getFile().getFileNameWithoutExtension());
-}
 
-int ToteBagPresetManager::findPresetIndex (const juce::String& presetName)
-{
-    const auto foundPreset = std::find (presetList.begin(), presetList.end(), presetName);
-
-    if (foundPreset != presetList.end())
-    {
-        return static_cast<int> (foundPreset - presetList.begin());
-    }
-
-    return 0;
+    presetList.sortNatural();
 }
 
 void ToteBagPresetManager::setPresetSavedCallback (PresetSavedCallback callback)

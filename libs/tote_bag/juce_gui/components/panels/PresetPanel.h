@@ -58,7 +58,19 @@ private:
     juce::DrawableButton mNextPreset;
     ParameterTextButton mBypassButton;
 
-    juce::ComboBox mPresetDisplay;
+    class PresetDisplay : public juce::ComboBox
+    {
+    public:
+        void showPopup() override
+        {
+            onShowPopup();
+            juce::ComboBox::showPopup();
+        }
+
+        std::function<void()> onShowPopup;
+    };
+
+    PresetDisplay mPresetDisplay;
 
     juce::String currentPresetName {"Untitled"};
 

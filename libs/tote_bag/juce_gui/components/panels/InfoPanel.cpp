@@ -94,7 +94,11 @@ void InfoPanel::drawInfoText (juce::Graphics& g)
     placeText (juce::String ("Build: " + juce::String (BUILD_ID)));
 
     g.setColour (colours::valentinePink);
-    urlBounds = placeText ("Github");
+    const juce::String urlText ("Github");
+    const auto urlTextWidth =
+        juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), urlText);
+    const auto urlLineBounds = placeText (urlText);
+    urlBounds = urlLineBounds.withSizeKeepingCentre (urlTextWidth, textLineHeight);
 }
 
 void InfoPanel::drawWatermark (juce::Graphics& g)

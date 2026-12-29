@@ -23,14 +23,7 @@ juce::Font FontHolder::getFont(const juce::String& fontName)
 
         auto font = std::make_unique<juce::Font> (typeface);
 
-        const auto[newFontIt, inserted] = fonts.insert({fontName, std::move(font)});
-        if(!inserted)
-        {
-            jassertfalse;
-            return juce::Font{};
-        }
-
-        fontIt = newFontIt;
+        fontIt = fonts.emplace (fontName, std::move (font)).first;
     }
 
     return *fontIt->second;

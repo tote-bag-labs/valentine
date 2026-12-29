@@ -38,7 +38,13 @@ PresetPanel::PresetPanel (ToteBagPresetManager& pManager,
     , presetManager (pManager)
     , minfoButtonCallback (infoButtonCallback)
 {
-    presetManager.setPresetSavedCallback ([this]() { updatePresetDisplay(); });
+    presetManager.setPresetSavedCallback (
+        [panel = juce::Component::SafePointer<PresetPanel> (this)]() {
+            if (panel != nullptr)
+            {
+                panel->updatePresetDisplay();
+            }
+        });
 
     mInfoButton.onClick = [this]() { minfoButtonCallback(); };
 
@@ -216,14 +222,20 @@ void PresetPanel::setupSaveAndLoadButtons()
 
 void PresetPanel::setupPresetIncrementButtons()
 {
-    mPreviousPreset.onClick = [this]() { presetManager.loadPreviousPreset(); };
+    mPreviousPreset.onClick = [this]() {
+        presetManager.loadPreviousPreset();
+        updatePresetDisplay();
+    };
     mPreviousPreset.setImages (
         juce::Drawable::createFromImageData (BinaryData::arrow_left_svg,
                                              BinaryData::arrow_left_svgSize)
             .get());
     addAndMakeVisible (mPreviousPreset);
 
-    mNextPreset.onClick = [this]() { presetManager.loadNextPreset(); };
+    mNextPreset.onClick = [this]() {
+        presetManager.loadNextPreset();
+        updatePresetDisplay();
+    };
     mNextPreset.setImages (
         juce::Drawable::createFromImageData (BinaryData::arrow_right_svg,
                                              BinaryData::arrow_right_svgSize)
@@ -243,9 +255,11 @@ void PresetPanel::setupPresetDisplay()
 
     addAndMakeVisible (mPresetDisplay);
     mPresetDisplay.onChange = [this]() { handlePresetDisplaySelection(); };
+    mPresetDisplay.onShowPopup = [this]() {
+        presetManager.updatePresetList();
+        updatePresetDisplay();
+    };
     mPresetDisplay.setText (currentPresetName, juce::dontSendNotification);
-    mPresetDisplay.setSelectedItemIndex (presetManager.getCurrentPresetIndex(),
-                                         juce::dontSendNotification);
 
     updatePresetDisplay();
 }
@@ -255,6 +269,7 @@ void PresetPanel::handlePresetDisplaySelection()
     if (mPresetDisplay.getSelectedItemIndex() != -1)
     {
         presetManager.loadPreset (mPresetDisplay.getSelectedItemIndex());
+        updatePresetDisplay();
     }
 }
 
