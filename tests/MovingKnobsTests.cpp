@@ -1,5 +1,6 @@
 // 2026 Tote Bag Labs
 
+#include "AllocationCounter.h"
 #include "ProcessorTestHelpers.h"
 #include "SoundComparison.h"
 
@@ -56,3 +57,31 @@ TEST_CASE ("Moving knobs sounds the same at any block size", "[processor]")
         REQUIRE (largestDifference (output, otherOutput) < largestInaudibleDifference);
     }
 }
+
+#if JUCE_MAC
+TEST_CASE ("Processing allocates no memory while knobs move", "[processor]")
+{
+    // Long enough for everything to settle again. The delay that changes with the Saturate
+    // button takes longest, a second.
+    constexpr auto secondsBetweenMoves = 1.1;
+
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+    juce::Random random (1);
+
+    for (int move = 0; move < numMoves; ++move)
+    {
+        for (int index = 0; index < numParams; ++index)
+        {
+            moveKnob (processor, static_cast<VParameter> (index), random);
+        }
+        auto signal = makeSineSignal (1000.0, 0.5f, secondsBetweenMoves);
+
+        const ScopedAllocationCounter allocationCounter;
+        processInBlocks (processor, signal);
+        const auto numAllocations = allocationCounter.getNumAllocations();
+
+        REQUIRE (numAllocations == 0);
+    }
+}
+#endif
