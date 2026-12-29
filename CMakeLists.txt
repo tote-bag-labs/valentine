@@ -112,6 +112,7 @@ set(SourceFiles
     libs/tote_bag/dsp/Compressor.h
     libs/tote_bag/dsp/DigiDegraders.h
     libs/tote_bag/dsp/EnvelopeDetector.h
+    libs/tote_bag/dsp/MeterSource.h
     libs/tote_bag/dsp/Saturation.h
     libs/tote_bag/dsp/Compressor.cpp
     libs/tote_bag/dsp/DigiDegraders.cpp
