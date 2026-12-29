@@ -76,6 +76,8 @@ private:
     void processSettledInverseHyperbolicSineInterp (
         juce::dsp::AudioBlock<float>& inAudio);
 
+    void processSettledHyperbolicTangent (juce::dsp::AudioBlock<float>& inAudio);
+
     // tags - first step towards a templated version of this class
     struct inverseHyperbolicSineTag
     {

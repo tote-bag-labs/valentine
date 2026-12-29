@@ -75,6 +75,18 @@ double getMeanOfCurve (double previousInput, double input, float saturation)
            / (input - previousInput);
 }
 
+/** The level by which the clipper divides, so that a gain leaves loud signals as loud as
+    they were. */
+float getLoudestOutput (float gain)
+{
+    constexpr auto highestGainWithoutClipping = 1.02f;
+    if (gain <= highestGainWithoutClipping)
+    {
+        return gain;
+    }
+
+    return std::tanh (gain);
+}
 } // namespace
 
 TEST_CASE ("The saturator follows its curve whether or not Saturate moves",
@@ -120,4 +132,37 @@ TEST_CASE ("The saturator follows its curve whether or not Saturate moves",
 
         REQUIRE (largestDifference (output, expected) < largestInaudibleDifference);
     }
+}
+
+TEST_CASE ("A settled clipper outputs its curve", "[saturation]")
+{
+    const auto saturation = GENERATE (0.5f, 10.0f);
+    const auto clipperAsymmetry = GENERATE (0.0f, asymmetry);
+    const auto samplesPerBlock = GENERATE (1, 100, 1000);
+    CAPTURE (saturation, clipperAsymmetry, samplesPerBlock);
+
+    Saturation clipper (Saturation::Type::hyperbolicTangent, clipperAsymmetry);
+    clipper.setParams (saturation);
+    clipper.reset (testSampleRate);
+
+    const auto getExpectedOutput = [&] (float sample) {
+        const auto gain = getAsymmetricGain (sample, saturation, clipperAsymmetry);
+        return std::tanh (sample * gain) / getLoudestOutput (gain);
+    };
+
+    const auto input = makeRisingSignal();
+    auto expected = input;
+    for (int channel = 0; channel < input.getNumChannels(); ++channel)
+    {
+        for (int index = 0; index < input.getNumSamples(); ++index)
+        {
+            const auto sample = input.getSample (channel, index);
+            expected.setSample (channel, index, getExpectedOutput (sample));
+        }
+    }
+
+    auto output = input;
+    saturateInBlocks (clipper, output, samplesPerBlock);
+
+    REQUIRE (largestDifference (output, expected) < largestInaudibleDifference);
 }

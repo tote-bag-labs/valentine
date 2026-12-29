@@ -335,6 +335,11 @@ void Saturation::processBlock (juce::dsp::AudioBlock<float>& inAudio)
         processSettledInverseHyperbolicSineInterp (inAudio);
         return;
     }
+    if (isSettled && saturationType == Type::hyperbolicTangent)
+    {
+        processSettledHyperbolicTangent (inAudio);
+        return;
+    }
 
     processSampleBySample (inAudio);
 }
@@ -377,6 +382,32 @@ void Saturation::processSettledInverseHyperbolicSineInterp (
         {
             const auto chunkLength = std::min (kMaximumChunkLength, numSamples - start);
             averageChunk (curve, samples + start, chunkLength, *previousInput);
+        }
+    }
+}
+
+void Saturation::processSettledHyperbolicTangent (juce::dsp::AudioBlock<float>& inAudio)
+{
+    const auto saturation = smoothedSat.getTargetValue();
+    const auto positiveInputGain = calcGain (1.0f, saturation);
+    const auto negativeInputGain = calcGain (-1.0f, saturation);
+    const auto positiveOutputGain =
+        compensationGain<hyperbolicTangentTag> (positiveInputGain);
+    const auto negativeOutputGain =
+        compensationGain<hyperbolicTangentTag> (negativeInputGain);
+
+    for (size_t channel = 0; channel < inAudio.getNumChannels(); ++channel)
+    {
+        auto* samples = inAudio.getChannelPointer (channel);
+
+        for (size_t index = 0; index < inAudio.getNumSamples(); ++index)
+        {
+            const auto isPositive = samples[index] >= 0.0f;
+            const auto inputGain = isPositive ? positiveInputGain : negativeInputGain;
+            const auto outputGain = isPositive ? positiveOutputGain : negativeOutputGain;
+
+            samples[index] =
+                tote_bag::fast_math::tanh (samples[index] * inputGain) * outputGain;
         }
     }
 }
