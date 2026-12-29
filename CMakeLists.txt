@@ -154,6 +154,7 @@ set(SourceFiles
     libs/tote_bag/utils/type_helpers.hpp
     libs/tote_bag/utils/tbl_math.hpp
     libs/tote_bag/utils/dsp_utils.hpp
+    libs/tote_bag/utils/fast_math.hpp
     libs/tote_bag/utils/CircularBuffer.h
     libs/tote_bag/utils/LagrangeInterpolator.h
     libs/tote_bag/utils/ThiranAllpass.h
