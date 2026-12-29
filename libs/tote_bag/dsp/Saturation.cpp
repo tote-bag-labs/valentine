@@ -103,6 +103,81 @@ float getAverage (const Curve& curve, double previousInput, double input)
     return static_cast<float> (antiderivativeDiff / diff);
 }
 
+constexpr size_t kMaximumChunkLength = 256;
+
+/** One value for each input of a chunk, behind one for the input before the chunk. */
+using ChunkValues = std::array<double, kMaximumChunkLength + 1>;
+
+bool hasUnusableDiff (const ChunkValues& inputs, size_t numOutputs)
+{
+    // Counting instead of stopping at the first lets the compiler check several at once.
+    auto numUnusableDiffs = 0;
+    for (size_t index = 0; index < numOutputs; ++index)
+    {
+        numUnusableDiffs += isUnusable (inputs[index + 1] - inputs[index]) ? 1 : 0;
+    }
+
+    return numUnusableDiffs > 0;
+}
+
+/** Averages a curve between neighboring inputs by dividing the differences of its
+    antiderivative. */
+void averageByDifferences (const ChunkValues& antiderivatives,
+                           const ChunkValues& inputs,
+                           float* outputs,
+                           size_t numOutputs)
+{
+    for (size_t index = 0; index < numOutputs; ++index)
+    {
+        const auto diff = inputs[index + 1] - inputs[index];
+        const auto antiderivativeDiff =
+            antiderivatives[index + 1] - antiderivatives[index];
+
+        outputs[index] = static_cast<float> (antiderivativeDiff / diff);
+    }
+}
+
+/** Where neighboring inputs hardly differ, uses the curve between them as the average. */
+template <typename Curve>
+void replaceUnusableAverages (const Curve& curve,
+                              const ChunkValues& inputs,
+                              float* outputs,
+                              size_t numOutputs)
+{
+    for (size_t index = 0; index < numOutputs; ++index)
+    {
+        const auto diff = inputs[index + 1] - inputs[index];
+        const auto middle = (inputs[index + 1] + inputs[index]) / 2.0;
+        const auto value = static_cast<float> (curve.getValue (middle));
+
+        outputs[index] = isUnusable (diff) ? value : outputs[index];
+    }
+}
+
+/** Does the same as getAverage() for each sample and the one before it. */
+template <typename Curve>
+void averageChunk (const Curve& curve,
+                   float* samples,
+                   size_t numSamples,
+                   float& previousInput)
+{
+    ChunkValues inputs;
+    inputs[0] = previousInput;
+    std::copy_n (samples, numSamples, inputs.begin() + 1);
+    previousInput = samples[numSamples - 1];
+
+    ChunkValues antiderivatives;
+    for (size_t index = 0; index <= numSamples; ++index)
+    {
+        antiderivatives[index] = curve.getAntiderivative (inputs[index]);
+    }
+
+    averageByDifferences (antiderivatives, inputs, samples, numSamples);
+    if (hasUnusableDiff (inputs, numSamples))
+    {
+        replaceUnusableAverages (curve, inputs, samples, numSamples);
+    }
+}
 } // namespace
 
 Saturation::Saturation (Type sType, float asymm)
@@ -254,6 +329,13 @@ void Saturation::processBlock (juce::dsp::AudioBlock<float>& inAudio)
         return;
     }
 
+    const auto isSettled = !smoothedSat.isSmoothing() && !saturatedAmount.isSmoothing();
+    if (isSettled && saturationType == Type::inverseHyperbolicSineInterp)
+    {
+        processSettledInverseHyperbolicSineInterp (inAudio);
+        return;
+    }
+
     processSampleBySample (inAudio);
 }
 
@@ -275,6 +357,26 @@ void Saturation::processSampleBySample (juce::dsp::AudioBlock<float>& inAudio)
             auto y = processSample (x, j, saturation);
 
             input[i] = currentAmount * y + (1.0f - currentAmount) * x;
+        }
+    }
+}
+
+void Saturation::processSettledInverseHyperbolicSineInterp (
+    juce::dsp::AudioBlock<float>& inAudio)
+{
+    const auto curve =
+        getCurve<AsinhShape, inverseHyperbolicSineTag> (smoothedSat.getTargetValue());
+
+    const auto numSamples = inAudio.getNumSamples();
+    for (size_t channel = 0; channel < inAudio.getNumChannels(); ++channel)
+    {
+        auto* previousInput = xState.getWritePointer (static_cast<int> (channel));
+        auto* samples = inAudio.getChannelPointer (channel);
+
+        for (size_t start = 0; start < numSamples; start += kMaximumChunkLength)
+        {
+            const auto chunkLength = std::min (kMaximumChunkLength, numSamples - start);
+            averageChunk (curve, samples + start, chunkLength, *previousInput);
         }
     }
 }
