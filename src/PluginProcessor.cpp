@@ -273,7 +273,10 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 void ValentineAudioProcessor::reset()
 {
     resetProcessedSignal();
-    cleanDelayLine.reset();
+    for (auto& history : cleanHistories)
+    {
+        history.reset();
+    }
 }
 
 void ValentineAudioProcessor::resetProcessedSignal()
@@ -518,14 +521,10 @@ void ValentineAudioProcessor::prepareInputBuffer (juce::AudioBuffer<float>& buff
     const auto numSamples = buffer.getNumSamples();
     for (int channel = 0; channel < numOutputChannels; ++channel)
     {
-        for (int sample = 0; sample < numSamples; ++sample)
-        {
-            const auto x = buffer.getSample (channel, sample);
-            cleanDelayLine.pushSample (channel, x);
-
-            const auto y = cleanDelayLine.popSample (channel, cleanBufferDelay);
-            buffer.setSample (channel, sample, y);
-        }
+        auto* samples = buffer.getWritePointer (channel);
+        auto& history = cleanHistories[static_cast<size_t> (channel)];
+        const auto* block = history.addBlock (samples, numSamples);
+        std::copy_n (block - cleanBufferDelay, numSamples, samples);
     }
 }
 
@@ -704,10 +703,6 @@ void ValentineAudioProcessor::updateLatencyCompensation (bool init)
         // to maintain it
         setLatencySamples (cleanBufferDelay);
 
-        juce::dsp::ProcessSpec delaySpec {getSampleRate(),
-                                          static_cast<juce::uint32> (getBlockSize()),
-                                          static_cast<juce::uint32> (numOutputChannels)};
-
         // The ramp of processedDelayTime can overshoot by a rounding error
         const auto maximumProcessBufferDelay =
             (cleanBufferDelay - overSamplingLatency) * oversamplingFactor;
@@ -719,8 +714,10 @@ void ValentineAudioProcessor::updateLatencyCompensation (bool init)
                            maximumBlockLength);
         }
 
-        cleanDelayLine.setMaximumDelayInSamples (cleanBufferDelay);
-        cleanDelayLine.prepare (delaySpec);
+        for (auto& history : cleanHistories)
+        {
+            history.prepare (cleanBufferDelay, processBuffer.getNumSamples());
+        }
     }
 
     const auto currentSaturatorLatency = isSaturateOn ? maximumSaturatorLatency : 0.0f;

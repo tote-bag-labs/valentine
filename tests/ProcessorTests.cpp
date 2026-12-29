@@ -305,7 +305,11 @@ TEST_CASE ("The output recovers from a bad input sample", "[processor]")
 
 TEST_CASE ("A reset silences the audio that was playing", "[processor]")
 {
+    const auto mix = GENERATE (0.0f, 100.0f);
+    CAPTURE (mix);
+
     ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::dryWet, mix);
     prepareProcessor (processor);
     playLoudSignal (processor);
     processor.reset();
