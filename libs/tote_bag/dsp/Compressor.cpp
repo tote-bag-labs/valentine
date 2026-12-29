@@ -148,9 +148,40 @@ inline float Compressor::calculateGain (float inputSample)
 
 void Compressor::calculateGains (float* levels, size_t numSamples)
 {
+    const auto isCurveMoving =
+        threshold.isSmoothing() || knee.isSmoothing() || inverseRatio.isSmoothing();
+    if (isCurveMoving)
+    {
+        calculateMovingGains (levels, numSamples);
+    }
+    else
+    {
+        calculateSettledGains (levels, numSamples);
+    }
+}
+
+void Compressor::calculateMovingGains (float* levels, size_t numSamples)
+{
     for (size_t index = 0; index < numSamples; ++index)
     {
         levels[index] = calculateGain (levels[index]);
+    }
+}
+
+void Compressor::calculateSettledGains (float* levels, size_t numSamples)
+{
+    const auto settledThreshold = threshold.getTargetValue();
+    const auto settledKnee = knee.getTargetValue();
+    const auto settledInverseRatio = inverseRatio.getTargetValue();
+    jassert (settledThreshold < -1.0f);
+    jassert (settledKnee >= 0.0f);
+
+    for (size_t index = 0; index < numSamples; ++index)
+    {
+        levels[index] = getGainOfCurve (levels[index],
+                                        settledThreshold,
+                                        settledKnee,
+                                        settledInverseRatio);
     }
 }
 
