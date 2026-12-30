@@ -1,4 +1,5 @@
 #include "ProcessorTestHelpers.h"
+#include "SoundComparison.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -441,4 +442,22 @@ TEST_CASE ("Every parameter changes the sound during playback", "[processor]")
     const auto unchangedSignal = render (VParameter::crushEnable, crushOn);
 
     REQUIRE (render (parameter, value) != unchangedSignal);
+}
+
+TEST_CASE ("Both channels sound the same if their inputs are the same", "[processor]")
+{
+    constexpr auto halfMix = 50.0f;
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::crushEnable, 1.0f);
+    setParameter (processor, VParameter::dryWet, halfMix);
+    prepareProcessor (processor);
+
+    auto output = makeSineSignal (1000.0, 0.5f, 0.5);
+    processInBlocks (processor, output);
+
+    auto* const* channels = output.getArrayOfWritePointers();
+    const juce::AudioBuffer<float> left (channels, 1, output.getNumSamples());
+    const juce::AudioBuffer<float> right (channels + 1, 1, output.getNumSamples());
+    REQUIRE (largestDifference (left, right) < largestInaudibleDifference);
 }
