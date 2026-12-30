@@ -69,6 +69,8 @@ public:
     void clearBuffers();
 
 private:
+    void processSampleBySample (juce::dsp::AudioBlock<float>& inAudio);
+
     // tags - first step towards a templated version of this class
     struct inverseHyperbolicSineTag
     {

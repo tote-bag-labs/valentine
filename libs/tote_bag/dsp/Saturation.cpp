@@ -254,6 +254,11 @@ void Saturation::processBlock (juce::dsp::AudioBlock<float>& inAudio)
         return;
     }
 
+    processSampleBySample (inAudio);
+}
+
+void Saturation::processSampleBySample (juce::dsp::AudioBlock<float>& inAudio)
+{
     auto numChannels = inAudio.getNumChannels();
     auto samplesPerBlock = inAudio.getNumSamples();
 
