@@ -20,7 +20,6 @@ namespace detail
 inline constexpr float kNeg6dbGain = 0.5011872336f;
 inline constexpr int kOversampleFactor = 2;
 inline constexpr float kDownSampleRate = 27500.0f;
-inline constexpr float kRmsTime = 50.0f;
 inline constexpr double kDryWetRampLength = .10;
 inline constexpr double kBypassRampLength = .01;
 
@@ -264,14 +263,9 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     setBypassed (isParameterOn (VParameter::bypass));
     activeAmount.reset (sampleRate, detail::kBypassRampLength);
 
-    const auto rmsWindow =
-        juce::roundToInt (detail::kRmsTime * 0.001f * sampleRate / maximumChunkLength);
-    inputMeterSource.resize (getTotalNumInputChannels(), rmsWindow);
-
-    grMeterSource.resize (1, rmsWindow);
-    ffCompressor->setMeterSource (&grMeterSource);
-
-    outputMeterSource.resize (getTotalNumOutputChannels(), rmsWindow);
+    inputMeterSource.setNumChannels (getTotalNumInputChannels());
+    ffCompressor->setMeterSource (gainReductionMeterSource);
+    outputMeterSource.setNumChannels (getTotalNumOutputChannels());
 
     reset();
 }
@@ -347,7 +341,11 @@ void ValentineAudioProcessor::processWithBypass (juce::AudioBuffer<float>& buffe
 
     if (!isBypassed)
     {
-        inputMeterSource.measureBlock (buffer);
+        inputMeterSource.measure (buffer);
+    }
+    else
+    {
+        measureSilence (numSamples);
     }
 
     // A block may be larger than announced to prepareToPlay(). In VST3, such a block
@@ -367,8 +365,15 @@ void ValentineAudioProcessor::processWithBypass (juce::AudioBuffer<float>& buffe
 
     if (!isBypassed)
     {
-        outputMeterSource.measureBlock (buffer);
+        outputMeterSource.measure (buffer);
     }
+}
+
+void ValentineAudioProcessor::measureSilence (int numSamples)
+{
+    inputMeterSource.measureSilence (numSamples);
+    outputMeterSource.measureSilence (numSamples);
+    gainReductionMeterSource.measure (tote_bag::GainReductionMeterSource::kNoReduction);
 }
 
 void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)

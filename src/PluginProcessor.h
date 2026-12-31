@@ -14,6 +14,7 @@
 
 #include "tote_bag/dsp/Compressor.h"
 #include "tote_bag/dsp/DigiDegraders.h"
+#include "tote_bag/dsp/MeterSource.h"
 #include "tote_bag/dsp/Saturation.h"
 #include "tote_bag/juce_gui/managers/ToteBagPresetManager.h"
 
@@ -80,17 +81,17 @@ public:
         return savedWidth.get();
     }
 
-    FFAU::LevelMeterSource& getInputMeterSource()
+    tote_bag::LevelMeterSource& getInputMeterSource()
     {
         return inputMeterSource;
     }
-    FFAU::LevelMeterSource& getOutputMeterSource()
+    tote_bag::LevelMeterSource& getOutputMeterSource()
     {
         return outputMeterSource;
     }
-    FFAU::LevelMeterSource& getGrMeterSource()
+    tote_bag::GainReductionMeterSource& getGainReductionMeterSource()
     {
-        return grMeterSource;
+        return gainReductionMeterSource;
     }
 
     /** Called in Editor destructor to save the gui width
@@ -123,6 +124,9 @@ private:
 
     /** Processes at most as many samples as processBuffer holds. */
     void processChunk (juce::AudioBuffer<float>& buffer);
+
+    /** Lets the bars of all meters fall to empty. */
+    void measureSilence (int numSamples);
 
     void setBypassed (bool shouldBeBypassed);
     bool isFullyBypassed() const;
@@ -182,9 +186,9 @@ private:
 
     std::array<SmoothedFloat, 2> processedDelayTime;
 
-    FFAU::LevelMeterSource inputMeterSource;
-    FFAU::LevelMeterSource outputMeterSource;
-    FFAU::LevelMeterSource grMeterSource;
+    tote_bag::LevelMeterSource inputMeterSource;
+    tote_bag::LevelMeterSource outputMeterSource;
+    tote_bag::GainReductionMeterSource gainReductionMeterSource;
 
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 

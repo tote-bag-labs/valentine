@@ -1,9 +1,12 @@
 #include "AllocationCounter.h"
 #include "MeterTestHelpers.h"
 
+#include "gui/panels/ValentineCenterPanel.h"
 #include "tote_bag/dsp/MeterSource.h"
 #include "tote_bag/juce_gui/components/meters/GainReductionBallistics.h"
+#include "tote_bag/juce_gui/components/meters/GainReductionMeter.h"
 #include "tote_bag/juce_gui/components/meters/LevelBallistics.h"
+#include "tote_bag/juce_gui/components/meters/LevelMeter.h"
 #include "tote_bag/juce_gui/components/meters/MeterScale.h"
 #include "tote_bag/juce_gui/lookandfeel/LookAndFeelConstants.h"
 
@@ -11,14 +14,18 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <array>
 #include <atomic>
+#include <cstdlib>
 #include <limits>
 #include <thread>
 
 using Catch::Matchers::WithinAbs;
 using tote_bag::GainReductionBallistics;
+using tote_bag::GainReductionMeter;
 using tote_bag::GainReductionMeterSource;
 using tote_bag::LevelBallistics;
+using tote_bag::LevelMeter;
 using tote_bag::LevelMeterSource;
 
 static LevelBallistics::Levels advanceBallistics (LevelBallistics& ballistics,
@@ -463,4 +470,238 @@ TEST_CASE_METHOD (GainReductionMeterFixture,
     *numRepaints = 0;
     refresh (meter, 1.0);
     REQUIRE (*numRepaints == 0);
+}
+
+TEST_CASE_METHOD (EditorFixture,
+                  "The input meter measures the input and the output meter the output",
+                  "[meters]")
+{
+    constexpr auto inputLevel = 0.1f;
+
+    editor.reset();
+    processor.getInputMeterSource().takeReading (0);
+    processor.getOutputMeterSource().takeReading (0);
+    setParameter (processor, VParameter::inputGain, 24.0f);
+    setParameter (processor, VParameter::makeupGain, 12.0f);
+    setParameter (processor, VParameter::dryWet, 50.0f);
+
+    auto signal = makeConstantSignal (inputLevel, 0.5);
+    processInBlocks (processor, signal);
+
+    const auto input = processor.getInputMeterSource().takeReading (0);
+    const auto output = processor.getOutputMeterSource().takeReading (0);
+    const auto outputPeak = signal.getMagnitude (0, 0, signal.getNumSamples());
+
+    REQUIRE (outputPeak > 1.5f * inputLevel);
+    REQUIRE_THAT (input->peak, WithinAbs (inputLevel, 1.0e-6));
+    REQUIRE_THAT (output->peak, WithinAbs (outputPeak, 1.0e-6));
+}
+
+TEST_CASE_METHOD (EditorFixture, "IN shows the input and OUT the output", "[meters]")
+{
+    const auto cream = juce::Colours::floralwhite;
+    auto& input = findMeter<LevelMeter> ("IN");
+    auto& output = findMeter<LevelMeter> ("OUT");
+
+    setParameter (processor, VParameter::makeupGain, 12.0f);
+    playAndRefresh (0.1f, 0.5);
+
+    REQUIRE (countPixels (output, cream)
+             > countPixels (input, cream) + numPixelsOfVisibleBar);
+}
+
+TEST_CASE_METHOD (EditorFixture, "The gain reduction bar follows Compress", "[meters]")
+{
+    auto& meter = findMeter<GainReductionMeter> ("GR");
+    const auto numDarkPixelsWithoutReduction =
+        countPixels (meter, tote_bag::colours::sliderGrey);
+
+    setParameter (processor, VParameter::inputGain, 24.0f);
+    playAndRefresh (0.5f, 0.1);
+
+    REQUIRE (countPixels (meter, tote_bag::colours::sliderGrey)
+             > numDarkPixelsWithoutReduction + numPixelsOfVisibleBar);
+}
+
+TEST_CASE ("A short reduction shows at any block size", "[meters]")
+{
+    const auto measureSmallestGain = [] (int samplesPerBlock) {
+        ValentineAudioProcessor processor;
+        setParameter (processor, VParameter::inputGain, 24.0f);
+        prepareProcessor (processor, testSampleRate, samplesPerBlock);
+
+        auto signal = makeConstantSignal (0.5f, 1.0);
+        const auto burstLength = signal.getNumSamples() / 10;
+        signal.applyGain (burstLength, signal.getNumSamples() - burstLength, 0.0f);
+        processInBlocks (processor, signal, samplesPerBlock);
+
+        return processor.getGainReductionMeterSource().takeSmallestGain().value();
+    };
+
+    const auto smallestGain = measureSmallestGain (testSamplesPerBlock);
+    REQUIRE (smallestGain < 0.5f);
+    REQUIRE_THAT (measureSmallestGain (48000), WithinAbs (smallestGain, 0.01));
+}
+
+TEST_CASE_METHOD (EditorFixture, "Mono shows one bar and stereo two", "[meters]")
+{
+    struct MeterLayout
+    {
+        const char* name;
+        float insideLeftBar;
+        float insideRightBar;
+    };
+
+    constexpr auto lowInTheBar = 0.85f;
+
+    // OUT is a mirror image of IN.
+    const auto layout =
+        GENERATE (MeterLayout {"IN", 0.2f, 0.5f}, MeterLayout {"OUT", 0.5f, 0.8f});
+    const auto isStereo = GENERATE (false, true);
+    CAPTURE (isStereo, layout.name);
+
+    const auto channels =
+        isStereo ? juce::AudioChannelSet::stereo() : juce::AudioChannelSet::mono();
+    REQUIRE (processor.setBusesLayout ({{channels}, {channels}}));
+    prepareProcessor (processor);
+
+    juce::AudioBuffer<float> signal (channels.size(), 4800);
+    signal.clear();
+    juce::FloatVectorOperations::fill (signal.getWritePointer (0),
+                                       0.9f,
+                                       signal.getNumSamples());
+    processInBlocks (processor, signal);
+
+    auto& meter = findMeter<LevelMeter> (layout.name);
+    refresh (meter);
+
+    // Only the first channel plays, so its share of the width shows how many there are.
+    const auto image = meter.createComponentSnapshot (meter.getLocalBounds());
+    const auto y = juce::roundToInt (image.getHeight() * lowInTheBar);
+    const auto leftBarX = juce::roundToInt (image.getWidth() * layout.insideLeftBar);
+    const auto rightBarX = juce::roundToInt (image.getWidth() * layout.insideRightBar);
+
+    REQUIRE_FALSE (
+        isSimilar (image.getPixelAt (leftBarX, y), tote_bag::colours::valentinePinkDark));
+    REQUIRE (
+        isSimilar (image.getPixelAt (rightBarX, y), tote_bag::colours::valentinePinkDark)
+        == isStereo);
+}
+
+TEST_CASE_METHOD (
+    EditorFixture,
+    "The input bar stays where it is when the host changes rate and block size",
+    "[meters]")
+{
+    const auto cream = juce::Colours::floralwhite;
+    constexpr auto numPixelsOfOneRow = 36;
+    auto& meter = findMeter<LevelMeter> ("IN");
+
+    playAndRefresh (0.5f, 0.5);
+    const auto numCreamPixelsBefore = countPixels (meter, cream);
+    prepareProcessor (processor, 96000.0, 2048);
+    playAndRefresh (0.5f, 1.0);
+
+    REQUIRE (std::abs (countPixels (meter, cream) - numCreamPixelsBefore)
+             <= numPixelsOfOneRow);
+}
+
+TEST_CASE_METHOD (
+    EditorFixture,
+    "The meters keep their place beside the center panel at any window size",
+    "[meters]")
+{
+    const auto windowWidth = GENERATE (700, 1000, 2000);
+    CAPTURE (windowWidth);
+    editor->setSize (windowWidth, windowWidth * 9 / 16);
+
+    auto& centerPanel = *findDescendant<tote_bag::valentine::CenterPanel> (*editor);
+    const auto centerPanelPlace =
+        editor->getLocalArea (&centerPanel, centerPanel.getLocalBounds());
+
+    const auto requirePlace = [&] (juce::Component& meter, double x, double width) {
+        const auto place = editor->getLocalArea (&meter, meter.getLocalBounds());
+        const auto scaleFactor = editor->getWidth() / 1000.0;
+
+        CAPTURE (meter.getName());
+        REQUIRE_FALSE (place.intersects (centerPanelPlace));
+        REQUIRE_THAT (place.getX(), WithinAbs (x * scaleFactor, 1.0));
+        REQUIRE_THAT (place.getWidth(), WithinAbs (width * scaleFactor, 1.0));
+    };
+
+    requirePlace (findMeter<LevelMeter> ("IN"), 14.0, 66.0);
+    requirePlace (findMeter<GainReductionMeter> ("GR"), 863.0, 38.0);
+    requirePlace (findMeter<LevelMeter> ("OUT"), 919.0, 66.0);
+}
+
+TEST_CASE_METHOD (EditorFixture,
+                  "An over while the window is closed shows when it opens",
+                  "[meters]")
+{
+    editor.reset();
+    play (1.01f, 0.01);
+    openEditor();
+
+    auto& meter = findMeter<LevelMeter> ("IN");
+    refresh (meter);
+    REQUIRE (countPixels (meter, tote_bag::colours::racecarRed)
+             > numPixelsOfRedIndicator);
+}
+
+TEST_CASE_METHOD (EditorFixture, "Clipping is not saved with the project", "[meters]")
+{
+    play (2.0f, 0.1);
+    REQUIRE (processor.getInputMeterSource().isClipped());
+
+    juce::MemoryBlock session;
+    processor.getStateInformation (session);
+    ValentineAudioProcessor newProcessor;
+    newProcessor.setStateInformation (session.getData(),
+                                      static_cast<int> (session.getSize()));
+
+    REQUIRE_FALSE (newProcessor.getInputMeterSource().isClipped());
+}
+
+TEST_CASE_METHOD (EditorFixture,
+                  "Bars empty in bypass and when the audio stops",
+                  "[meters]")
+{
+    constexpr auto level = 0.5f;
+    constexpr auto secondsToRise = 0.2;
+    constexpr auto secondsToEmpty = 5.0;
+
+    const auto isBypassed = GENERATE (true, false);
+    CAPTURE (isBypassed);
+
+    const auto countBarPixels = [this] {
+        const auto cream = juce::Colours::floralwhite;
+        const auto dark = tote_bag::colours::sliderGrey;
+        return std::array {countPixels (findMeter<LevelMeter> ("IN"), cream),
+                           countPixels (findMeter<LevelMeter> ("OUT"), cream),
+                           countPixels (findMeter<GainReductionMeter> ("GR"), dark)};
+    };
+    const auto numPixelsWhenEmpty = countBarPixels();
+
+    // The output stays below full scale, since a red CLIP changes the pixels as well.
+    setParameter (processor, VParameter::inputGain, 24.0f);
+    setParameter (processor, VParameter::makeupGain, -12.0f);
+    playAndRefresh (level, secondsToRise);
+    const auto numPixelsWhenPlaying = countBarPixels();
+    for (size_t meter = 0; meter < numPixelsWhenEmpty.size(); ++meter)
+    {
+        CAPTURE (meter);
+        REQUIRE (numPixelsWhenPlaying[meter] > numPixelsWhenEmpty[meter]);
+    }
+
+    if (isBypassed)
+    {
+        setParameter (processor, VParameter::bypass, 1.0f);
+        playAndRefresh (level, secondsToEmpty);
+    }
+    else
+    {
+        refreshAll (secondsToEmpty);
+    }
+
+    REQUIRE (countBarPixels() == numPixelsWhenEmpty);
 }

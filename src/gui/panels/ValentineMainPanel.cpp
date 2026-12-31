@@ -18,6 +18,17 @@
     #include <juce_gui_extra/juce_gui_extra.h>
 #endif // JUCE_ENABLE_LIVE_CONSTANT_EDITOR
 
+namespace detail
+{
+/** Positions in a window that is 1000 wide. The rest scales with the width. */
+inline constexpr float kDesignWidth = 1000.0f;
+inline constexpr float kInputMeterX = 14.0f;
+inline constexpr float kGainReductionMeterX = 863.0f;
+inline constexpr float kOutputMeterX = 919.0f;
+inline constexpr float kCenterPanelX = 89.0f;
+inline constexpr float kCenterPanelWidth = 770.0f;
+} // namespace detail
+
 VMainPanel::VMainPanel (ValentineAudioProcessor& processor)
     : presetPanel (
         processor.getPresetManager(),
@@ -26,16 +37,20 @@ VMainPanel::VMainPanel (ValentineAudioProcessor& processor)
         [this]() { infoPanel.setVisible (true); },
         processor.treeState)
     , infoPanel ([this]() { infoPanel.setVisible (false); })
-    , inputMeterPanel (ReductionMeterPlacement::Right, &processor.getInputMeterSource())
-    , outputMeterPanel (ReductionMeterPlacement::Left,
-                        &processor.getOutputMeterSource(),
-                        &processor.getGrMeterSource())
+    , inputMeter (processor.getInputMeterSource(),
+                  "IN",
+                  tote_bag::LevelMeter::ScaleSide::right)
+    , gainReductionMeter (processor.getGainReductionMeterSource(), "GR")
+    , outputMeter (processor.getOutputMeterSource(),
+                   "OUT",
+                   tote_bag::LevelMeter::ScaleSide::left)
     , centerPanel (processor)
 {
     addAndMakeVisible (presetPanel);
     addAndMakeVisible (centerPanel);
-    addAndMakeVisible (inputMeterPanel);
-    addAndMakeVisible (outputMeterPanel);
+    addAndMakeVisible (inputMeter);
+    addAndMakeVisible (gainReductionMeter);
+    addAndMakeVisible (outputMeter);
     addChildComponent (infoPanel, -1);
 
     setLookAndFeel (&lookAndFeel);
@@ -62,19 +77,24 @@ void VMainPanel::resized()
     presetPanel.setBounds (presetBounds);
 
     const auto resizerMargin = juce::roundToInt (panelBounds.getHeight() * .03f);
-    panelBounds.removeFromLeft (resizerMargin);
-    panelBounds.removeFromRight (resizerMargin);
     panelBounds.removeFromBottom (resizerMargin);
     panelBounds.removeFromTop (juce::roundToInt (resizerMargin * .5));
 
-    const auto meterWidth = juce::roundToInt (panelBounds.getWidth() * .05f);
-    const auto outMeterBounds = panelBounds.removeFromRight (meterWidth);
-    const auto inMeterBounds = panelBounds.removeFromLeft (meterWidth);
+    const auto scaleFactor = static_cast<float> (getWidth()) / detail::kDesignWidth;
+    const auto getColumn = [&] (float designX, float designWidth) {
+        const auto x = juce::roundToInt (designX * scaleFactor);
+        const auto width = juce::roundToInt (designWidth * scaleFactor);
+        return juce::Rectangle<int> (x,
+                                     panelBounds.getY(),
+                                     width,
+                                     panelBounds.getHeight());
+    };
 
-    // Shift working area left to account for wider output meter
-    panelBounds.removeFromRight (juce::roundToInt (meterWidth / 4.f));
-
-    inputMeterPanel.setBounds (inMeterBounds);
-    outputMeterPanel.setBounds (outMeterBounds);
-    centerPanel.setBounds (panelBounds);
+    inputMeter.setBounds (
+        getColumn (detail::kInputMeterX, tote_bag::LevelMeter::kDesignWidth));
+    centerPanel.setBounds (getColumn (detail::kCenterPanelX, detail::kCenterPanelWidth));
+    gainReductionMeter.setBounds (getColumn (detail::kGainReductionMeterX,
+                                             tote_bag::GainReductionMeter::kDesignWidth));
+    outputMeter.setBounds (
+        getColumn (detail::kOutputMeterX, tote_bag::LevelMeter::kDesignWidth));
 }

@@ -14,6 +14,7 @@
 
 inline constexpr auto testRefreshSeconds = 1.0 / 60.0;
 inline constexpr auto numPixelsOfRedIndicator = 300;
+inline constexpr auto numPixelsOfVisibleBar = 500;
 
 /** Refreshes meters without a screen. */
 struct RefreshFixture
@@ -107,4 +108,61 @@ struct GainReductionMeterFixture
         return getColour (barCenterX,
                           tote_bag::kGainReductionScale.getProportion (decibels));
     }
+};
+
+/** The plugin with an open editor, whose meters refresh when a test says so. */
+struct EditorFixture : RefreshFixture
+{
+    EditorFixture()
+    {
+        prepareProcessor (processor);
+        openEditor();
+    }
+
+    void openEditor()
+    {
+        editor.reset();
+        editor.reset (processor.createEditor());
+    }
+
+    template <typename Meter>
+    Meter& findMeter (const juce::String& name)
+    {
+        auto* meter = findDescendant<Meter> (*editor, name);
+        jassert (meter != nullptr);
+        return *meter;
+    }
+
+    void play (float level, double seconds)
+    {
+        auto signal = makeConstantSignal (level, seconds);
+        processInBlocks (processor, signal, processor.getBlockSize());
+    }
+
+    void refreshAll (double seconds)
+    {
+        const auto start = timestampSeconds;
+        for (const auto* name : {"IN", "OUT"})
+        {
+            timestampSeconds = start;
+            refresh (findMeter<tote_bag::LevelMeter> (name), seconds);
+        }
+        timestampSeconds = start;
+        refresh (findMeter<tote_bag::GainReductionMeter> ("GR"), seconds);
+    }
+
+    void playAndRefresh (float level, double seconds)
+    {
+        const auto secondsPerBlock = processor.getBlockSize() / testSampleRate;
+        const auto secondsPerStep = std::max (testRefreshSeconds, secondsPerBlock);
+
+        for (auto elapsed = 0.0; elapsed < seconds; elapsed += secondsPerStep)
+        {
+            play (level, secondsPerStep);
+            refreshAll (secondsPerStep);
+        }
+    }
+
+    ValentineAudioProcessor processor;
+    std::unique_ptr<juce::AudioProcessorEditor> editor;
 };

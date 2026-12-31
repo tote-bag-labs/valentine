@@ -10,8 +10,8 @@
 #pragma once
 
 #include "EnvelopeDetector.h"
+#include "MeterSource.h"
 
-#include <ff_meters/ff_meters.h>
 #include <juce_dsp/juce_dsp.h>
 
 class Compressor
@@ -40,11 +40,11 @@ public:
     void setKnee (float inKnee);
     void setThreshold (float inThreshold);
 
-    void setMeterSource (FFAU::LevelMeterSource* source);
+    void setMeterSource (tote_bag::GainReductionMeterSource& source);
     void setOversampleMultiplier (const int o);
 
 private:
-    juce::WeakReference<FFAU::LevelMeterSource> meterSource;
+    tote_bag::GainReductionMeterSource* meterSource {nullptr};
 
     static constexpr double kGainCurveRampSeconds = 0.05;
 

@@ -12,9 +12,10 @@
 
 #include "ValentineCenterPanel.h"
 
+#include "tote_bag/juce_gui/components/meters/GainReductionMeter.h"
+#include "tote_bag/juce_gui/components/meters/LevelMeter.h"
 #include "tote_bag/juce_gui/components/panels/InfoPanel.h"
 #include "tote_bag/juce_gui/components/panels/PresetPanel.h"
-#include "tote_bag/juce_gui/components/panels/VerticalMeterPanel.h"
 #include "tote_bag/juce_gui/lookandfeel/LookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -37,7 +38,8 @@ private:
 
     PresetPanel presetPanel;
     tote_bag::InfoPanel infoPanel;
-    VerticalMeterPanel inputMeterPanel;
-    VerticalMeterPanel outputMeterPanel;
+    tote_bag::LevelMeter inputMeter;
+    tote_bag::GainReductionMeter gainReductionMeter;
+    tote_bag::LevelMeter outputMeter;
     tote_bag::valentine::CenterPanel centerPanel;
 };
