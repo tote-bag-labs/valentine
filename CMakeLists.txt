@@ -58,9 +58,6 @@ option(JUCE_ENABLE_MODULE_SOURCE_GROUPS "Show all module sources in IDE projects
 # On Github Actions, it's managed by actions/checkout
 add_subdirectory(libs/JUCE)
 
-# Also using Foley's Finest meters
-juce_add_module(libs/ff_meters)
-
 # Windows installs plugins in a folder that needs administrator rights
 if(WIN32)
   set(COPY_PLUGIN_AFTER_BUILD_DEFAULT OFF)
@@ -112,18 +109,28 @@ set(SourceFiles
     libs/tote_bag/dsp/Compressor.h
     libs/tote_bag/dsp/DigiDegraders.h
     libs/tote_bag/dsp/EnvelopeDetector.h
+    libs/tote_bag/dsp/MeterSource.h
     libs/tote_bag/dsp/Saturation.h
     libs/tote_bag/dsp/Compressor.cpp
     libs/tote_bag/dsp/DigiDegraders.cpp
     libs/tote_bag/dsp/EnvelopeDetector.cpp
     libs/tote_bag/dsp/Saturation.cpp
     
+    libs/tote_bag/juce_gui/components/meters/GainReductionBallistics.h
+    libs/tote_bag/juce_gui/components/meters/GainReductionMeter.h
+    libs/tote_bag/juce_gui/components/meters/LevelBallistics.h
+    libs/tote_bag/juce_gui/components/meters/LevelMeter.h
+    libs/tote_bag/juce_gui/components/meters/MeterBallistics.h
+    libs/tote_bag/juce_gui/components/meters/MeterDrawing.h
+    libs/tote_bag/juce_gui/components/meters/MeterScale.h
+    libs/tote_bag/juce_gui/components/meters/GainReductionMeter.cpp
+    libs/tote_bag/juce_gui/components/meters/LevelMeter.cpp
+    libs/tote_bag/juce_gui/components/meters/MeterDrawing.cpp
+
     libs/tote_bag/juce_gui/components/panels/InfoPanel.h
     libs/tote_bag/juce_gui/components/panels/PresetPanel.h
-    libs/tote_bag/juce_gui/components/panels/VerticalMeterPanel.h
     libs/tote_bag/juce_gui/components/panels/InfoPanel.cpp
     libs/tote_bag/juce_gui/components/panels/PresetPanel.cpp
-    libs/tote_bag/juce_gui/components/panels/VerticalMeterPanel.cpp
 
     libs/tote_bag/juce_gui/components/widgets/LabelSlider.h
     libs/tote_bag/juce_gui/components/widgets/ParameterSlider.h
@@ -136,7 +143,6 @@ set(SourceFiles
 
     libs/tote_bag/juce_gui/lookandfeel/LookAndFeel.h
     libs/tote_bag/juce_gui/lookandfeel/LookAndFeelConstants.h
-    libs/tote_bag/juce_gui/lookandfeel/MeterLookAndFeelMethods.h
     libs/tote_bag/juce_gui/lookandfeel/LookAndFeel.cpp
 
     libs/tote_bag/juce_gui/managers/ToteBagPresetManager.h
@@ -229,7 +235,6 @@ target_link_libraries("${PROJECT_NAME}"
     PRIVATE
     Assets
     ${JUCE_DEPENDENCIES}
-    ff_meters
     PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags

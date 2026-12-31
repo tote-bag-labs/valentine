@@ -23,10 +23,9 @@ void Compressor::setSampleRate (double inSampleRate)
     threshold.reset (inSampleRate, kGainCurveRampSeconds);
 }
 
-void Compressor::setMeterSource (FFAU::LevelMeterSource* source)
+void Compressor::setMeterSource (tote_bag::GainReductionMeterSource& source)
 {
-    if (source != nullptr && meterSource == nullptr)
-        meterSource = source;
+    meterSource = &source;
 }
 
 void Compressor::setAttack (float inAttack)
@@ -137,7 +136,7 @@ void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
     auto numSamples = inAudio.getNumSamples();
     auto numChannels = inAudio.getNumChannels();
 
-    auto* reductionMeter = meterSource.get();
+    auto smallestGain = tote_bag::GainReductionMeterSource::kNoReduction;
 
     auto sidechain = analysisSignal.getWritePointer (0);
     for (size_t sample = 0; sample < numSamples; sample++)
@@ -151,12 +150,13 @@ void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
         controlVoltage = calculateGain (controlVoltage);
         controlVoltage = juce::Decibels::decibelsToGain (controlVoltage);
 
-        if (reductionMeter != nullptr)
-        {
-            reductionMeter->setReductionLevel (controlVoltage);
-        }
-
+        smallestGain = std::min (smallestGain, controlVoltage);
         sidechain[sample] = controlVoltage;
+    }
+
+    if (meterSource != nullptr)
+    {
+        meterSource->measure (smallestGain);
     }
 
     for (size_t channel = 0; channel < numChannels; channel++)

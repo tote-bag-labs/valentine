@@ -27,8 +27,6 @@ LookAndFeel::LookAndFeel()
     // Set up some default colours. These may be overriden
     // in client code.
 
-    setupDefaultMeterColours();
-
     // slider text box colours
     setColour (juce::Slider::backgroundColourId, sliderGrey);
     setColour (juce::Slider::thumbColourId, puttyGrey);
@@ -454,6 +452,16 @@ juce::Slider::SliderLayout LookAndFeel::getSliderLayout (juce::Slider& slider)
 juce::Font LookAndFeel::getInfoTextFont()
 {
     return fontHolder.getFont ("RobotoMonoMedium_ttf").withExtraKerningFactor (.05f);
+}
+
+juce::Font LookAndFeel::getMeterNameFont()
+{
+    return fontHolder.getFont ("RobotoRegular_ttf");
+}
+
+juce::Font LookAndFeel::getMeterScaleFont()
+{
+    return fontHolder.getFont ("RobotoMonoMedium_ttf");
 }
 
 } // namespace tote_bag

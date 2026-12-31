@@ -210,7 +210,7 @@ TEST_CASE_METHOD (PresetFixture,
     presetManager.savePreset (presetDirectory.getFile ("Vox.tbp"));
     REQUIRE (corruptFile.replaceWithText (corruptContent));
     const std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
-    auto* presetDisplay = findPresetDisplay (*editor);
+    auto* presetDisplay = findDescendant<juce::ComboBox> (*editor);
     REQUIRE (presetDisplay != nullptr);
 
     presetDisplay->setText ("Corrupt", juce::sendNotificationSync);
