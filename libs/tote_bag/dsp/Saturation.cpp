@@ -12,6 +12,8 @@
 #include "tote_bag/dsp/AudioHelpers.h"
 #include "tote_bag/utils/fast_math.hpp"
 
+#include <array>
+
 namespace
 {
 // Averaging a curve between two inputs divides by their difference. A difference below
@@ -40,6 +42,19 @@ struct AsinhShape
     static double getAntiderivative (double input)
     {
         return input * getValue (input) - getRootOfSquarePlusOne (input) + 1.0;
+    }
+};
+
+struct TanhShape
+{
+    static double getValue (double input)
+    {
+        return std::tanh (input);
+    }
+
+    static double getAntiderivative (double input)
+    {
+        return std::log (tote_bag::audio_helpers::clampedCosh (input));
     }
 };
 
@@ -210,7 +225,6 @@ void Saturation::reset (double sampleRate)
 void Saturation::clearBuffers()
 {
     xState.clear();
-    antiderivState.fill (0.0);
 }
 
 inline float Saturation::calcGain (float inputSample, float sat)
@@ -235,13 +249,20 @@ auto Saturation::getCurve (float sat)
     return Curve (getHalf (1.0f), getHalf (-1.0f));
 }
 
-inline float Saturation::inverseHyperbolicSineInterp (float x, size_t channel, float sat)
+template <typename Curve>
+float Saturation::averageFromPreviousInput (const Curve& curve, float x, size_t channel)
 {
-    const auto curve = getCurve<AsinhShape, inverseHyperbolicSineTag> (sat);
     const auto previousInput = xState.getSample (static_cast<int> (channel), 0);
     xState.setSample (static_cast<int> (channel), 0, x);
 
     return getAverage (curve, previousInput, x);
+}
+
+inline float Saturation::inverseHyperbolicSineInterp (float x, size_t channel, float sat)
+{
+    const auto curve = getCurve<AsinhShape, inverseHyperbolicSineTag> (sat);
+
+    return averageFromPreviousInput (curve, x, channel);
 }
 
 inline float Saturation::sineArcTangent (float x, float gain)
@@ -250,39 +271,12 @@ inline float Saturation::sineArcTangent (float x, float gain)
     return (xScaled / sqrt (1.f + xScaled * xScaled)) / gain;
 }
 
-float Saturation::hyperTanFirstAntiDeriv (float x)
+inline float
+    Saturation::interpolatedHyperbolicTangent (float x, size_t channel, float sat)
 {
-    using namespace tote_bag::audio_helpers;
+    const auto curve = getCurve<TanhShape, hyperbolicTangentTag> (sat);
 
-    // Casting to double is necessary to avoid overflow in the exponential function
-    const auto x1 = clampedCosh (static_cast<double> (x));
-    const auto x2 = std::log (x1);
-
-    return static_cast<float> (x2);
-}
-
-inline float Saturation::interpolatedHyperbolicTangent (float x, size_t channel)
-
-{
-    auto stateSample = xState.getSample (static_cast<int> (channel), 0);
-    auto diff = x - stateSample;
-    auto output = 0.0f;
-    auto antiDeriv = hyperTanFirstAntiDeriv (x);
-
-    if (std::abs (diff) < 1.0e-6f)
-    {
-        auto input = (x + stateSample) / 2.f;
-        output = std::tanh (input);
-    }
-    else
-    {
-        output = (antiDeriv - antiderivState[channel]) / diff;
-    }
-
-    xState.setSample (static_cast<int> (channel), 0, x);
-    antiderivState[channel] = antiDeriv;
-
-    return output;
+    return averageFromPreviousInput (curve, x, channel);
 }
 
 //===============================================================================
@@ -313,8 +307,7 @@ inline float Saturation::processSample (float inputSample, size_t channel, float
             return inverseHyperbolicSineInterp (inputSample, channel, sat);
 
         case Type::interpolatedHyperbolicTangent:
-            return interpolatedHyperbolicTangent (inputSample * gain, channel)
-                   * compensationGain<hyperbolicTangentTag> (gain);
+            return interpolatedHyperbolicTangent (inputSample, channel, sat);
 
         default:
             //somehow the distortion type was not set. It must be set!

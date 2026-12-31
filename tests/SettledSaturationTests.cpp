@@ -113,7 +113,7 @@ double getMeanOfCurve (const AveragedShape& shape,
 } // namespace
 
 TEST_CASE ("The saturator follows its curve whether or not Saturate moves",
-           "[saturation][!shouldfail]")
+           "[saturation]")
 {
     constexpr auto rampSeconds = 0.005f;
     constexpr auto lowSaturation = 0.5f;

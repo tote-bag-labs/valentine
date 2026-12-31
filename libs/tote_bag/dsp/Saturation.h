@@ -15,8 +15,6 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 
-#include <array>
-
 // TODO: there is some bounds checking that needs to be done intelligently here
 // Basically, some of these algs have diff min maxes. The system blows up if they
 // are violated. This whole thing needs a refactor anyway, so i'll just put the
@@ -58,9 +56,7 @@ public:
 
     inline float sineArcTangent (float x, float gain);
 
-    inline float hyperTanFirstAntiDeriv (float x);
-
-    inline float interpolatedHyperbolicTangent (float x, size_t channel);
+    inline float interpolatedHyperbolicTangent (float x, size_t channel, float sat);
 
     //==============================================================
 
@@ -88,6 +84,9 @@ private:
 
     template <typename Shape, typename SaturationType>
     auto getCurve (float sat);
+
+    template <typename Curve>
+    float averageFromPreviousInput (const Curve& curve, float x, size_t channel);
 
     /** Returns the compensation gain for a given saturation type and input gain.
      *  This allows us to increase input gain without changing the output level.
@@ -135,8 +134,6 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturatedAmount {1.0f};
 
     juce::AudioBuffer<float> xState;
-    // I guess we're assuming first order ADAA, stereo here.
-    std::array<float, 2> antiderivState;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Saturation)
 };
