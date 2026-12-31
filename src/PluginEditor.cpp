@@ -11,6 +11,9 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "ValentineParameters.h"
+
+#include "tote_bag/juce_gui/lookandfeel/LookAndFeelConstants.h"
+
 //==============================================================================
 ValentineAudioProcessorEditor::ValentineAudioProcessorEditor (ValentineAudioProcessor& p)
     : AudioProcessorEditor (&p)
@@ -18,6 +21,7 @@ ValentineAudioProcessorEditor::ValentineAudioProcessorEditor (ValentineAudioProc
     , mainPanel (audioProcessor)
 {
     addAndMakeVisible (mainPanel);
+    mainPanel.setSize (startingWidth, juce::roundToInt (startingWidth / ratio));
 
     const auto savedWidth = audioProcessor.getSavedGUIwidth();
     const auto w = savedWidth != 0 ? savedWidth : startingWidth;
@@ -39,7 +43,16 @@ ValentineAudioProcessorEditor::~ValentineAudioProcessorEditor()
 
 //==============================================================================
 
+void ValentineAudioProcessorEditor::paint (juce::Graphics& g)
+{
+    // The height of the window is rounded, so the scaled panel can end just above it.
+    g.fillAll (tote_bag::colours::valentinePink);
+}
+
 void ValentineAudioProcessorEditor::resized()
 {
-    mainPanel.setBounds (getLocalBounds());
+    // A new layout for each size would round every position to a whole number, which
+    // makes lines jump while the window is resized.
+    const auto scaleFactor = static_cast<float> (getWidth()) / startingWidth;
+    mainPanel.setTransform (juce::AffineTransform::scale (scaleFactor));
 }

@@ -49,7 +49,7 @@ static float getLargestDifference (juce::Rectangle<float> first,
 }
 
 TEST_CASE ("Everything in the window keeps its place when the window is resized",
-           "[editor][!shouldfail]")
+           "[editor]")
 {
     const auto width = GENERATE (700, 701, 1333, 2000);
     CAPTURE (width);
@@ -77,4 +77,24 @@ TEST_CASE ("Everything in the window keeps its place when the window is resized"
 
     constexpr auto largestAllowedDifference = 0.01f;
     REQUIRE (largestDifference < largestAllowedDifference);
+}
+
+TEST_CASE ("The picture reaches the bottom of the window at any size", "[editor]")
+{
+    const auto width = GENERATE (700, 1333, 2000);
+    CAPTURE (width);
+
+    ValentineAudioProcessor processor;
+    const std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+    setWidth (*editor, width);
+
+    const auto picture = editor->createComponentSnapshot (editor->getLocalBounds());
+    const auto lastRow = picture.getHeight() - 1;
+    auto numTransparentPixels = 0;
+    for (int column = 0; column < picture.getWidth(); ++column)
+    {
+        numTransparentPixels += picture.getPixelAt (column, lastRow).isOpaque() ? 0 : 1;
+    }
+
+    REQUIRE (numTransparentPixels == 0);
 }
