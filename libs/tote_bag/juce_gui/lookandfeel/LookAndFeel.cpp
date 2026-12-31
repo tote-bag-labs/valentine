@@ -27,8 +27,6 @@ LookAndFeel::LookAndFeel()
     // Set up some default colours. These may be overriden
     // in client code.
 
-    setupDefaultMeterColours();
-
     // slider text box colours
     setColour (juce::Slider::backgroundColourId, sliderGrey);
     setColour (juce::Slider::thumbColourId, puttyGrey);

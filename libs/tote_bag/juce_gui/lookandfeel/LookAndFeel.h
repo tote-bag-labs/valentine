@@ -12,14 +12,12 @@
 
 #include "tote_bag/juce_gui/utilities/tbl_font.h"
 
-#include <ff_meters/ff_meters.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace tote_bag
 {
 
-class LookAndFeel : public juce::LookAndFeel_V4,
-                    public FFAU::LevelMeter::LookAndFeelMethods
+class LookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     LookAndFeel();
@@ -118,7 +116,5 @@ private:
                                juce::Slider&);
 
     FontHolder fontHolder;
-
-#include "MeterLookAndFeelMethods.h"
 };
 } // namespace tote_bag

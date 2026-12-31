@@ -58,9 +58,6 @@ option(JUCE_ENABLE_MODULE_SOURCE_GROUPS "Show all module sources in IDE projects
 # On Github Actions, it's managed by actions/checkout
 add_subdirectory(libs/JUCE)
 
-# Also using Foley's Finest meters
-juce_add_module(libs/ff_meters)
-
 # Windows installs plugins in a folder that needs administrator rights
 if(WIN32)
   set(COPY_PLUGIN_AFTER_BUILD_DEFAULT OFF)
@@ -146,7 +143,6 @@ set(SourceFiles
 
     libs/tote_bag/juce_gui/lookandfeel/LookAndFeel.h
     libs/tote_bag/juce_gui/lookandfeel/LookAndFeelConstants.h
-    libs/tote_bag/juce_gui/lookandfeel/MeterLookAndFeelMethods.h
     libs/tote_bag/juce_gui/lookandfeel/LookAndFeel.cpp
 
     libs/tote_bag/juce_gui/managers/ToteBagPresetManager.h
@@ -239,7 +235,6 @@ target_link_libraries("${PROJECT_NAME}"
     PRIVATE
     Assets
     ${JUCE_DEPENDENCIES}
-    ff_meters
     PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
