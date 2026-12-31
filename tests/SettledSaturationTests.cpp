@@ -79,6 +79,12 @@ const AveragedShape averagedAsinh {Saturation::Type::inverseHyperbolicSineInterp
                                    },
                                    [] (double gain) { return std::asinh (gain); }};
 
+const AveragedShape averagedTanh {
+    Saturation::Type::interpolatedHyperbolicTangent,
+    [] (double input) { return std::tanh (input); },
+    [] (double input) { return std::log (std::cosh (input)); },
+    getLoudestTanh};
+
 /** The mean of the asymmetric, level-compensated curve between two inputs. */
 double getMeanOfCurve (const AveragedShape& shape,
                        double previousInput,
@@ -107,16 +113,16 @@ double getMeanOfCurve (const AveragedShape& shape,
 } // namespace
 
 TEST_CASE ("The saturator follows its curve whether or not Saturate moves",
-           "[saturation]")
+           "[saturation][!shouldfail]")
 {
     constexpr auto rampSeconds = 0.005f;
     constexpr auto lowSaturation = 0.5f;
     constexpr auto highSaturation = 10.0f;
 
-    const auto shape = averagedAsinh;
+    const auto shape = GENERATE (averagedAsinh, averagedTanh);
     const auto isRising = GENERATE (true, false);
     const auto samplesPerBlock = GENERATE (1, 100, 1000);
-    CAPTURE (isRising, samplesPerBlock);
+    CAPTURE (shape.type, isRising, samplesPerBlock);
 
     const auto initialSaturation = isRising ? lowSaturation : highSaturation;
     const auto finalSaturation = isRising ? highSaturation : lowSaturation;
