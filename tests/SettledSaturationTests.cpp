@@ -50,42 +50,59 @@ float getAsymmetricGain (double input, float saturation, float curveAsymmetry)
     return saturation;
 }
 
-/** The mean of the asymmetric, level-compensated asinh between two inputs. */
-double getMeanOfCurve (double previousInput, double input, float saturation)
+/** The level by which a tanh divides, so that a gain leaves loud signals as loud as they
+    were. */
+double getLoudestTanh (double gain)
 {
-    // The curve divides by the difference of its inputs, unless it is as small as this.
-    constexpr auto smallestUsableDifference = 1.0e-6;
-
-    const auto getAntiderivative = [saturation] (double value) {
-        const double gain = getAsymmetricGain (value, saturation, asymmetry);
-        const auto scaled = value * gain;
-        const auto integral =
-            scaled * std::asinh (scaled) - std::sqrt (scaled * scaled + 1.0) + 1.0;
-        return integral / (gain * std::asinh (gain));
-    };
-
-    if (std::abs (input - previousInput) < smallestUsableDifference)
-    {
-        const auto middle = (input + previousInput) / 2.0;
-        const double gain = getAsymmetricGain (middle, saturation, asymmetry);
-        return std::asinh (middle * gain) / std::asinh (gain);
-    }
-
-    return (getAntiderivative (input) - getAntiderivative (previousInput))
-           / (input - previousInput);
-}
-
-/** The level by which the clipper divides, so that a gain leaves loud signals as loud as
-    they were. */
-float getLoudestOutput (float gain)
-{
-    constexpr auto highestGainWithoutClipping = 1.02f;
+    constexpr auto highestGainWithoutClipping = 1.02;
     if (gain <= highestGainWithoutClipping)
     {
         return gain;
     }
 
     return std::tanh (gain);
+}
+
+struct AveragedShape
+{
+    Saturation::Type type;
+    double (*getValue) (double input);
+    double (*getAntiderivative) (double input);
+    double (*getLoudestOutput) (double gain);
+};
+
+const AveragedShape averagedAsinh {Saturation::Type::inverseHyperbolicSineInterp,
+                                   [] (double input) { return std::asinh (input); },
+                                   [] (double input) {
+                                       return input * std::asinh (input)
+                                              - std::sqrt (input * input + 1.0) + 1.0;
+                                   },
+                                   [] (double gain) { return std::asinh (gain); }};
+
+/** The mean of the asymmetric, level-compensated curve between two inputs. */
+double getMeanOfCurve (const AveragedShape& shape,
+                       double previousInput,
+                       double input,
+                       float saturation)
+{
+    // The curve divides by the difference of its inputs, unless it is as small as this.
+    constexpr auto smallestUsableDifference = 1.0e-6;
+
+    const auto getAntiderivative = [&shape, saturation] (double value) {
+        const double gain = getAsymmetricGain (value, saturation, asymmetry);
+        return shape.getAntiderivative (value * gain)
+               / (gain * shape.getLoudestOutput (gain));
+    };
+
+    if (std::abs (input - previousInput) < smallestUsableDifference)
+    {
+        const auto middle = (input + previousInput) / 2.0;
+        const double gain = getAsymmetricGain (middle, saturation, asymmetry);
+        return shape.getValue (middle * gain) / shape.getLoudestOutput (gain);
+    }
+
+    return (getAntiderivative (input) - getAntiderivative (previousInput))
+           / (input - previousInput);
 }
 } // namespace
 
@@ -96,6 +113,7 @@ TEST_CASE ("The saturator follows its curve whether or not Saturate moves",
     constexpr auto lowSaturation = 0.5f;
     constexpr auto highSaturation = 10.0f;
 
+    const auto shape = averagedAsinh;
     const auto isRising = GENERATE (true, false);
     const auto samplesPerBlock = GENERATE (1, 100, 1000);
     CAPTURE (isRising, samplesPerBlock);
@@ -103,7 +121,7 @@ TEST_CASE ("The saturator follows its curve whether or not Saturate moves",
     const auto initialSaturation = isRising ? lowSaturation : highSaturation;
     const auto finalSaturation = isRising ? highSaturation : lowSaturation;
 
-    Saturation saturator (Saturation::Type::inverseHyperbolicSineInterp, asymmetry);
+    Saturation saturator (shape.type, asymmetry);
     saturator.setParams (initialSaturation);
     saturator.reset (testSampleRate);
 
@@ -122,7 +140,7 @@ TEST_CASE ("The saturator follows its curve whether or not Saturate moves",
         {
             const auto sample = expected.getSample (0, index);
             const auto mean =
-                getMeanOfCurve (previousSample, sample, saturation.getNextValue());
+                getMeanOfCurve (shape, previousSample, sample, saturation.getNextValue());
             expected.setSample (0, index, static_cast<float> (mean));
             previousSample = sample;
         }
@@ -147,7 +165,7 @@ TEST_CASE ("A settled clipper outputs its curve", "[saturation]")
 
     const auto getExpectedOutput = [&] (float sample) {
         const auto gain = getAsymmetricGain (sample, saturation, clipperAsymmetry);
-        return std::tanh (sample * gain) / getLoudestOutput (gain);
+        return static_cast<float> (std::tanh (sample * gain) / getLoudestTanh (gain));
     };
 
     const auto input = makeRisingSignal();
