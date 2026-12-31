@@ -92,11 +92,7 @@ private:
      *  This allows us to increase input gain without changing the output level.
      *
      *  Generally, the gain is found using the following: 1.0 / f(inputGain).
-     *  With some functions this will inappropriately boost output level
-     *  for small values. In these cases, we simply return 1.0 / inputGain.
-     *
-     *  Note: The tolerance point determining when we use this alternate calculation
-     *  may need to be adjusted for different saturation types.
+     *  A signal at full scale then keeps its level, and quieter ones get louder.
      */
     template <typename SaturationType, typename FloatType>
     auto compensationGain (FloatType inputGain)
@@ -107,7 +103,9 @@ private:
         }
         else if constexpr (std::is_same<SaturationType, hyperbolicTangentTag>::value)
         {
-            // Tolerance determined by eyballing graphs in desmos
+            // Up to this gain, quiet signals keep their level instead, because the output
+            // clipper must not make them louder. Tolerance determined by eyeballing graphs
+            // in desmos.
             constexpr auto tolerance = static_cast<FloatType> (1.02);
             if (inputGain <= tolerance)
             {
