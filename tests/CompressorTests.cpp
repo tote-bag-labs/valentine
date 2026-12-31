@@ -21,9 +21,16 @@ TEST_CASE ("The compressor works without a meter", "[compressor]")
 
     juce::AudioBuffer<float> buffer (2, testSamplesPerBlock);
     juce::dsp::AudioBlock<float> block (buffer);
-    block.fill (inputLevel);
 
-    compressor.process (block);
+    // The attack takes longer than one block.
+    constexpr auto numBlocks = 10;
+    for (int blockIndex = 0; blockIndex < numBlocks; ++blockIndex)
+    {
+        block.fill (inputLevel);
+        compressor.process (block);
+    }
 
-    REQUIRE (std::isfinite (buffer.getSample (0, testSamplesPerBlock - 1)));
+    const auto output = buffer.getSample (0, testSamplesPerBlock - 1);
+    REQUIRE (std::isfinite (output));
+    REQUIRE (output < 0.5f * inputLevel);
 }
