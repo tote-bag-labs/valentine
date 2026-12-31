@@ -10,6 +10,7 @@
 
 #include "Saturation.h"
 #include "tote_bag/dsp/AudioHelpers.h"
+#include "tote_bag/utils/fast_math.hpp"
 
 namespace
 {
@@ -32,7 +33,7 @@ struct AsinhShape
 {
     static double getValue (double input)
     {
-        return std::asinh (input);
+        return tote_bag::fast_math::log (input + getRootOfSquarePlusOne (input));
     }
 
     /** Is zero at zero. */
