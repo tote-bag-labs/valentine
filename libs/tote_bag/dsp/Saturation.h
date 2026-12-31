@@ -54,10 +54,6 @@ public:
 
     //==============================================================
 
-    /** The antiderivative of the whole asymmetric curve, which is zero at zero so that
-        its two halves meet. */
-    inline double invHypeSineAntiDeriv (double x, float sat);
-
     inline float inverseHyperbolicSineInterp (float x, size_t channel, float sat);
 
     inline float sineArcTangent (float x, float gain);
@@ -80,6 +76,9 @@ private:
     struct hyperbolicTangentTag
     {
     };
+
+    template <typename Shape, typename SaturationType>
+    auto getCurve (float sat);
 
     /** Returns the compensation gain for a given saturation type and input gain.
      *  This allows us to increase input gain without changing the output level.

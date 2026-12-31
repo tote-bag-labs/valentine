@@ -11,6 +11,99 @@
 #include "Saturation.h"
 #include "tote_bag/dsp/AudioHelpers.h"
 
+namespace
+{
+// Averaging a curve between two inputs divides by their difference. A difference below
+// this is too small for that.
+constexpr auto kSmallestUsableDiff = 1.0e-6;
+
+bool isUnusable (double diff)
+{
+    return std::abs (diff) < kSmallestUsableDiff;
+}
+
+double getRootOfSquarePlusOne (double input)
+{
+    return std::sqrt (input * input + 1.0);
+}
+
+/** The inverse hyperbolic sine, for inputs that are not negative. */
+struct AsinhShape
+{
+    static double getValue (double input)
+    {
+        return std::asinh (input);
+    }
+
+    /** Is zero at zero. */
+    static double getAntiderivative (double input)
+    {
+        return input * getValue (input) - getRootOfSquarePlusOne (input) + 1.0;
+    }
+};
+
+/** An odd function with other gains for positive than for negative inputs. It takes inputs
+    without any gain, because a gain that changes with the sign must not be applied before
+    averaging. */
+template <typename Shape>
+class AsymmetricCurve
+{
+public:
+    struct Half
+    {
+        double inputGain;
+        double outputGain;
+        double antiderivativeGain {outputGain / inputGain};
+    };
+
+    AsymmetricCurve (Half positiveHalf, Half negativeHalf)
+        : positive (positiveHalf)
+        , negative (negativeHalf)
+    {
+    }
+
+    double getValue (double input) const
+    {
+        const auto half = getHalf (input);
+        const auto scaledInput = std::abs (input) * half.inputGain;
+
+        return std::copysign (Shape::getValue (scaledInput) * half.outputGain, input);
+    }
+
+    double getAntiderivative (double input) const
+    {
+        const auto half = getHalf (input);
+        const auto scaledInput = std::abs (input) * half.inputGain;
+
+        return Shape::getAntiderivative (scaledInput) * half.antiderivativeGain;
+    }
+
+private:
+    Half getHalf (double input) const
+    {
+        return input >= 0.0 ? positive : negative;
+    }
+
+    Half positive;
+    Half negative;
+};
+
+template <typename Curve>
+float getAverage (const Curve& curve, double previousInput, double input)
+{
+    const auto diff = input - previousInput;
+    if (isUnusable (diff))
+    {
+        return static_cast<float> (curve.getValue ((input + previousInput) / 2.0));
+    }
+
+    const auto antiderivativeDiff =
+        curve.getAntiderivative (input) - curve.getAntiderivative (previousInput);
+    return static_cast<float> (antiderivativeDiff / diff);
+}
+
+} // namespace
+
 Saturation::Saturation (Type sType, float asymm)
     : saturationType (sType)
     , asymmetry (asymm)
@@ -53,36 +146,26 @@ inline float Saturation::calcGain (float inputSample, float sat)
 }
 
 //===============================================================================
-inline double Saturation::invHypeSineAntiDeriv (double x, float sat)
+template <typename Shape, typename SaturationType>
+auto Saturation::getCurve (float sat)
 {
-    const double gain = calcGain (static_cast<float> (x), sat);
-    const auto scaledInput = x * gain;
-    const auto antiDeriv = scaledInput * std::asinh (scaledInput)
-                           - std::sqrt (scaledInput * scaledInput + 1.0) + 1.0;
+    using Curve = AsymmetricCurve<Shape>;
 
-    return antiDeriv * compensationGain<inverseHyperbolicSineTag> (gain) / gain;
+    const auto getHalf = [this, sat] (float inputSample) {
+        const double gain = calcGain (inputSample, sat);
+        return typename Curve::Half {gain, compensationGain<SaturationType> (gain)};
+    };
+
+    return Curve (getHalf (1.0f), getHalf (-1.0f));
 }
 
 inline float Saturation::inverseHyperbolicSineInterp (float x, size_t channel, float sat)
 {
-    constexpr auto smallestUsableDiff = 1.0e-6;
-
-    const double currentInput = x;
-    const double previousInput = xState.getSample (static_cast<int> (channel), 0);
-    const auto diff = currentInput - previousInput;
+    const auto curve = getCurve<AsinhShape, inverseHyperbolicSineTag> (sat);
+    const auto previousInput = xState.getSample (static_cast<int> (channel), 0);
     xState.setSample (static_cast<int> (channel), 0, x);
 
-    if (std::abs (diff) < smallestUsableDiff)
-    {
-        const auto input = (currentInput + previousInput) / 2.0;
-        const double gain = calcGain (static_cast<float> (input), sat);
-        return static_cast<float> (std::asinh (input * gain)
-                                   * compensationGain<inverseHyperbolicSineTag> (gain));
-    }
-
-    const auto antiDerivDiff = invHypeSineAntiDeriv (currentInput, sat)
-                               - invHypeSineAntiDeriv (previousInput, sat);
-    return static_cast<float> (antiDerivDiff / diff);
+    return getAverage (curve, previousInput, x);
 }
 
 inline float Saturation::sineArcTangent (float x, float gain)
