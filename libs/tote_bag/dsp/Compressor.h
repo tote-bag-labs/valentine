@@ -48,7 +48,7 @@ private:
 
     static constexpr double kGainCurveRampSeconds = 0.05;
 
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> ratio {-1.0f},
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> inverseRatio {-1.0f},
         knee {-1.0f}, threshold {-1.0f};
 
     juce::Atomic<float> msAttack {-1.0f}, msRelease {-1.0f};

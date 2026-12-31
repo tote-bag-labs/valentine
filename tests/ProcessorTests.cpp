@@ -4,6 +4,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <complex>
 #include <limits>
 #include <utility>
 
@@ -55,18 +56,71 @@ TEST_CASE ("A block larger than prepared sounds the same as small blocks", "[pro
              == render (smallSamplesPerBlock, smallSamplesPerBlock));
 }
 
+TEST_CASE ("Crush sounds the same at any block size", "[processor]")
+{
+    constexpr auto sampleRate = 96000.0;
+    constexpr auto inputLevel = 0.25f;
+    constexpr auto oddSamplesPerBlock = testSamplesPerBlock - 1;
+
+    const auto render = [] (int samplesPerBlock) {
+        ValentineAudioProcessor processor;
+        setParameter (processor, VParameter::crushEnable, 1.0f);
+        prepareProcessor (processor, sampleRate, testSamplesPerBlock);
+
+        auto signal = makeSineSignal (1000.0, inputLevel, 0.1, sampleRate);
+        processInBlocks (processor, signal, samplesPerBlock);
+
+        return signal;
+    };
+
+    REQUIRE (render (oddSamplesPerBlock) == render (testSamplesPerBlock));
+}
+
 TEST_CASE ("Moving Ratio does not click", "[processor]")
 {
     constexpr auto inputLevel = 0.5f;
 
+    using RatioChange = std::pair<float, float>;
+    const auto [ratioBefore, ratioAfter] =
+        GENERATE (RatioChange {4.0f, kRatioMin},
+                  RatioChange {kRatioParameterMax, kRatioMin},
+                  RatioChange {kRatioMin, kRatioParameterMax});
+    CAPTURE (ratioBefore, ratioAfter);
+
     ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::ratio, ratioBefore);
     prepareProcessor (processor);
 
     const auto signal = makeConstantSignal (inputLevel, 2.0);
     const auto largestRatioStep =
-        largestStepAfterChange (processor, VParameter::ratio, 1.0f, signal);
+        largestStepAfterChange (processor, VParameter::ratio, ratioAfter, signal);
 
     REQUIRE (largestRatioStep < largestInaudibleStep);
+}
+
+TEST_CASE ("Ratio at infinity holds the output level", "[processor]")
+{
+    constexpr auto inputLevel = 1.0f;
+    constexpr auto louderInputLevel = 4.0f;
+    constexpr auto largestLevelChangeInDecibels = 0.1f;
+
+    const auto getSettledLevel = [] (float level) {
+        ValentineAudioProcessor processor;
+        setParameter (processor, VParameter::ratio, kRatioParameterMax);
+        setParameter (processor, VParameter::saturateEnable, 0.0f);
+        setParameter (processor, VParameter::outputClipEnable, 0.0f);
+        prepareProcessor (processor);
+
+        auto signal = makeConstantSignal (level, 1.0);
+        processInBlocks (processor, signal);
+
+        return getLastSample (signal);
+    };
+
+    const auto levelChange =
+        getSettledLevel (louderInputLevel) / getSettledLevel (inputLevel);
+
+    REQUIRE (juce::Decibels::gainToDecibels (levelChange) < largestLevelChangeInDecibels);
 }
 
 TEST_CASE ("Switching Saturate or Bypass does not click", "[processor]")
@@ -161,6 +215,31 @@ TEST_CASE ("Playback starts at the set gains", "[processor]")
     REQUIRE (signal.getMagnitude (0, signal.getNumSamples()) < inputLevel / 2.0f);
 }
 
+TEST_CASE ("A mono instance compresses as much as a stereo instance", "[processor]")
+{
+    constexpr auto inputLevel = 0.5f;
+
+    const auto render = [] (const juce::AudioChannelSet& channels) {
+        ValentineAudioProcessor processor;
+        REQUIRE (processor.setBusesLayout ({{channels}, {channels}}));
+        prepareProcessor (processor);
+
+        auto signal = makeConstantSignal (inputLevel, 0.1);
+        signal.setSize (channels.size(), signal.getNumSamples(), true);
+        processInBlocks (processor, signal);
+
+        return signal;
+    };
+    const auto monoSignal = render (juce::AudioChannelSet::mono());
+    auto stereoSignal = render (juce::AudioChannelSet::stereo());
+
+    const juce::AudioBuffer<float> leftChannel (stereoSignal.getArrayOfWritePointers(),
+                                                1,
+                                                stereoSignal.getNumSamples());
+
+    REQUIRE (monoSignal == leftChannel);
+}
+
 TEST_CASE ("Moving Saturate ramps over five milliseconds", "[processor]")
 {
     constexpr auto inputLevel = 0.05f;
@@ -235,6 +314,93 @@ TEST_CASE ("A reset silences the audio that was playing", "[processor]")
     processInBlocks (processor, output);
 
     REQUIRE (output == silence);
+}
+
+constexpr auto analysisLength = static_cast<int> (0.5 * testSampleRate);
+
+/** Returns the delay of the output in samples, from the phase of the given frequency in the
+    last half second of both signals. The delay must be shorter than half a period. */
+static double measureDelay (const juce::AudioBuffer<float>& input,
+                            const juce::AudioBuffer<float>& output,
+                            double frequency)
+{
+    const auto phaseIncrement =
+        juce::MathConstants<double>::twoPi * frequency / testSampleRate;
+    const auto numSamples = input.getNumSamples();
+    const auto analysisStart = numSamples - analysisLength;
+
+    std::complex<double> inputComponent;
+    std::complex<double> outputComponent;
+
+    for (int sampleIndex = analysisStart; sampleIndex < numSamples; ++sampleIndex)
+    {
+        const auto rotation = std::polar (1.0, -phaseIncrement * sampleIndex);
+        inputComponent +=
+            rotation * static_cast<double> (input.getSample (0, sampleIndex));
+        outputComponent +=
+            rotation * static_cast<double> (output.getSample (0, sampleIndex));
+    }
+
+    return std::arg (inputComponent / outputComponent) / phaseIncrement;
+}
+
+TEST_CASE ("The wet and the dry signal arrive after the reported latency", "[processor]")
+{
+    constexpr auto frequency = 100.0;
+    constexpr auto levelBelowThreshold = 0.05f;
+    constexpr auto largestDelayError = 0.01;
+    const auto isSaturateOn = GENERATE (false, true);
+    const auto isClipOn = GENERATE (false, true);
+    const auto mix = GENERATE (0.0f, 100.0f);
+    CAPTURE (isSaturateOn, isClipOn, mix);
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::dryWet, mix);
+    prepareProcessor (processor);
+    const auto reportedLatency = processor.getLatencySamples();
+
+    setParameter (processor, VParameter::saturateEnable, isSaturateOn ? 1.0f : 0.0f);
+    setParameter (processor, VParameter::outputClipEnable, isClipOn ? 1.0f : 0.0f);
+    const auto input = makeSineSignal (frequency, levelBelowThreshold, 2.0);
+    auto output = input;
+    processInBlocks (processor, output);
+
+    REQUIRE (processor.getLatencySamples() == reportedLatency);
+    REQUIRE (std::abs (measureDelay (input, output, frequency) - reportedLatency)
+             < largestDelayError);
+}
+
+/** Returns the level of a sine below the compressor's threshold after the processor, relative
+    to its level before, in the last half second. Saturate is off. */
+static float measureLevelChangeInDecibels (float mix, double frequency)
+{
+    constexpr auto levelBelowThreshold = 0.01f;
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::dryWet, mix);
+    setParameter (processor, VParameter::saturateEnable, 0.0f);
+    prepareProcessor (processor);
+
+    const auto input = makeSineSignal (frequency, levelBelowThreshold, 1.0);
+    auto output = input;
+    processInBlocks (processor, output);
+
+    const auto analysisStart = input.getNumSamples() - analysisLength;
+    const auto inputLevel = input.getRMSLevel (0, analysisStart, analysisLength);
+    const auto outputLevel = output.getRMSLevel (0, analysisStart, analysisLength);
+
+    return juce::Decibels::gainToDecibels (outputLevel / inputLevel);
+}
+
+TEST_CASE ("A quiet sine keeps its level up to 18 kHz", "[processor]")
+{
+    constexpr auto largestLevelChangeInDecibels = 0.1f;
+    const auto mix = GENERATE (50.0f, 100.0f);
+    const auto frequency = GENERATE (1000.0, 10000.0, 15000.0, 18000.0);
+    CAPTURE (mix, frequency);
+
+    REQUIRE (std::abs (measureLevelChangeInDecibels (mix, frequency))
+             < largestLevelChangeInDecibels);
 }
 
 TEST_CASE ("Every parameter changes the sound during playback", "[processor]")

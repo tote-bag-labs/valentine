@@ -54,9 +54,11 @@ public:
 
     //==============================================================
 
-    inline float invHypeSineAntiDeriv (float x);
+    /** The antiderivative of the whole asymmetric curve, which is zero at zero so that
+        its two halves meet. */
+    inline double invHypeSineAntiDeriv (double x, float sat);
 
-    inline float inverseHyperbolicSineInterp (float x, size_t channel);
+    inline float inverseHyperbolicSineInterp (float x, size_t channel, float sat);
 
     inline float sineArcTangent (float x, float gain);
 
@@ -94,12 +96,6 @@ private:
     {
         if constexpr (std::is_same<SaturationType, inverseHyperbolicSineTag>::value)
         {
-            // Tolerance determined by eyballing graphs in desmos
-            constexpr auto tolerance = static_cast<FloatType> (1.02);
-            if (inputGain <= tolerance)
-            {
-                return static_cast<FloatType> (1.0) / inputGain;
-            }
             return static_cast<FloatType> (1.0) / std::asinh (inputGain);
         }
         else if constexpr (std::is_same<SaturationType, hyperbolicTangentTag>::value)

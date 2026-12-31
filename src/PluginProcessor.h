@@ -145,7 +145,7 @@ private:
     void updateLatencyCompensation (bool init);
 
     /** This is the maximum system latency, rounded up.
-     *  Maximum system latency = oversampling latency + ADAA clipper latency.
+     *  Maximum system latency = oversampling latency + ADAA saturator latency.
      *
      *  Used as both the latency reported to host as well as the target for
      *  processing delay, which is calculated whenever the graph changes.
@@ -174,6 +174,12 @@ private:
     SmoothedFloat dryWet;
     SmoothedFloat activeAmount {1.0f};
     bool isBypassed {false};
+
+    /** After bypass, the processed signal is silent for as long as the latency. The fade
+     *  out of bypass starts when it is back.
+     */
+    int samplesUntilProcessedSignal {0};
+
     std::array<SmoothedFloat, 2> processedDelayTime;
 
     FFAU::LevelMeterSource inputMeterSource;

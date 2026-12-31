@@ -18,7 +18,7 @@ void Compressor::setSampleRate (double inSampleRate)
 {
     levelDetector.setSampleRate (inSampleRate);
 
-    ratio.reset (inSampleRate, kGainCurveRampSeconds);
+    inverseRatio.reset (inSampleRate, kGainCurveRampSeconds);
     knee.reset (inSampleRate, kGainCurveRampSeconds);
     threshold.reset (inSampleRate, kGainCurveRampSeconds);
 }
@@ -41,7 +41,7 @@ void Compressor::setRelease (float inRelease)
 
 void Compressor::setRatio (float inRatio)
 {
-    ratio.setTargetValue (inRatio);
+    inverseRatio.setTargetValue (1.0f / inRatio);
 }
 
 void Compressor::setKnee (float inKnee)
@@ -98,7 +98,7 @@ inline float Compressor::calculateGain (float inputSample)
 
     auto overshoot = inputSample - T;
     auto doubleOvershoot = 2.0f * overshoot;
-    auto R = ratio.getNextValue();
+    auto slope = inverseRatio.getNextValue();
     auto cvOutput = 0.0f;
 
     if (W > 0.0f)
@@ -110,18 +110,17 @@ inline float Compressor::calculateGain (float inputSample)
 
         else if (std::abs (doubleOvershoot) <= W)
         {
-            cvOutput =
-                inputSample
-                + ((1.0f / R - 1.0f) * powf (overshoot + W / 2.0f, 2)) / (2.0f * W);
+            cvOutput = inputSample
+                       + ((slope - 1.0f) * powf (overshoot + W / 2.0f, 2)) / (2.0f * W);
         }
         else
         {
-            cvOutput = T + overshoot / R;
+            cvOutput = T + overshoot * slope;
         }
     }
     else
     {
-        cvOutput = inputSample > T ? T + overshoot / R : inputSample;
+        cvOutput = inputSample > T ? T + overshoot * slope : inputSample;
     }
 
     return -(inputSample - cvOutput);
@@ -129,7 +128,7 @@ inline float Compressor::calculateGain (float inputSample)
 
 inline float Compressor::getMakeupGain()
 {
-    return -threshold.getTargetValue() * (1.0f / ratio.getTargetValue() - 1.0f) / 2.0f;
+    return -threshold.getTargetValue() * (inverseRatio.getTargetValue() - 1.0f) / 2.0f;
 }
 
 void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
