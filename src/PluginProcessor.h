@@ -14,9 +14,12 @@
 
 #include "tote_bag/dsp/Compressor.h"
 #include "tote_bag/dsp/DigiDegraders.h"
+#include "tote_bag/dsp/FractionalDelay.h"
 #include "tote_bag/dsp/MeterSource.h"
+#include "tote_bag/dsp/Oversampler.h"
 #include "tote_bag/dsp/Saturation.h"
 #include "tote_bag/juce_gui/managers/ToteBagPresetManager.h"
+#include "tote_bag/utils/HistoryBuffer.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -169,10 +172,8 @@ private:
      */
     float overSamplingLatency = 0.0f;
 
-    using LatencyCompensation =
-        juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd>;
-    LatencyCompensation processedDelayLine;
-    LatencyCompensation cleanDelayLine;
+    std::array<tote_bag::FractionalDelay, 2> processedDelays;
+    std::array<tote_bag::HistoryBuffer, 2> cleanHistories;
 
     using SmoothedFloat = juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>;
     SmoothedFloat dryWet;
@@ -191,8 +192,6 @@ private:
     tote_bag::GainReductionMeterSource gainReductionMeterSource;
 
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
-
-    using Oversampling = juce::dsp::Oversampling<float>;
 
     // used to maintain state for ApplyGainRamp
     // compress and makeup are addressed in dB, interface-wise, but handled linearly here
@@ -214,7 +213,7 @@ private:
     juce::AudioBuffer<float> processBuffer;
 
     // DSP objects
-    std::unique_ptr<Oversampling> oversampler;
+    std::unique_ptr<tote_bag::Oversampler> oversampler;
     std::unique_ptr<Compressor> ffCompressor;
     std::unique_ptr<Saturation> saturator;
     std::unique_ptr<Saturation> boundedSaturator;

@@ -109,11 +109,14 @@ set(SourceFiles
     libs/tote_bag/dsp/Compressor.h
     libs/tote_bag/dsp/DigiDegraders.h
     libs/tote_bag/dsp/EnvelopeDetector.h
+    libs/tote_bag/dsp/FractionalDelay.h
     libs/tote_bag/dsp/MeterSource.h
+    libs/tote_bag/dsp/Oversampler.h
     libs/tote_bag/dsp/Saturation.h
     libs/tote_bag/dsp/Compressor.cpp
     libs/tote_bag/dsp/DigiDegraders.cpp
     libs/tote_bag/dsp/EnvelopeDetector.cpp
+    libs/tote_bag/dsp/Oversampler.cpp
     libs/tote_bag/dsp/Saturation.cpp
     
     libs/tote_bag/juce_gui/components/meters/GainReductionBallistics.h
@@ -154,7 +157,9 @@ set(SourceFiles
     libs/tote_bag/utils/type_helpers.hpp
     libs/tote_bag/utils/tbl_math.hpp
     libs/tote_bag/utils/dsp_utils.hpp
+    libs/tote_bag/utils/fast_math.hpp
     libs/tote_bag/utils/CircularBuffer.h
+    libs/tote_bag/utils/HistoryBuffer.h
     libs/tote_bag/utils/LagrangeInterpolator.h
     libs/tote_bag/utils/ThiranAllpass.h
     )

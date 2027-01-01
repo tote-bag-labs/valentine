@@ -15,8 +15,6 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 
-#include <array>
-
 // TODO: there is some bounds checking that needs to be done intelligently here
 // Basically, some of these algs have diff min maxes. The system blows up if they
 // are violated. This whole thing needs a refactor anyway, so i'll just put the
@@ -54,17 +52,11 @@ public:
 
     //==============================================================
 
-    /** The antiderivative of the whole asymmetric curve, which is zero at zero so that
-        its two halves meet. */
-    inline double invHypeSineAntiDeriv (double x, float sat);
-
     inline float inverseHyperbolicSineInterp (float x, size_t channel, float sat);
 
     inline float sineArcTangent (float x, float gain);
 
-    inline float hyperTanFirstAntiDeriv (float x);
-
-    inline float interpolatedHyperbolicTangent (float x, size_t channel);
+    inline float interpolatedHyperbolicTangent (float x, size_t channel, float sat);
 
     //==============================================================
 
@@ -73,6 +65,15 @@ public:
     void clearBuffers();
 
 private:
+    void processSampleBySample (juce::dsp::AudioBlock<float>& inAudio);
+
+    /** Does the same as inverseHyperbolicSineInterp() for many samples at once. The
+        saturation must not move. */
+    void processSettledInverseHyperbolicSineInterp (
+        juce::dsp::AudioBlock<float>& inAudio);
+
+    void processSettledHyperbolicTangent (juce::dsp::AudioBlock<float>& inAudio);
+
     // tags - first step towards a templated version of this class
     struct inverseHyperbolicSineTag
     {
@@ -81,15 +82,17 @@ private:
     {
     };
 
+    template <typename Shape, typename SaturationType>
+    auto getCurve (float sat);
+
+    template <typename Curve>
+    float averageFromPreviousInput (const Curve& curve, float x, size_t channel);
+
     /** Returns the compensation gain for a given saturation type and input gain.
      *  This allows us to increase input gain without changing the output level.
      *
      *  Generally, the gain is found using the following: 1.0 / f(inputGain).
-     *  With some functions this will inappropriately boost output level
-     *  for small values. In these cases, we simply return 1.0 / inputGain.
-     *
-     *  Note: The tolerance point determining when we use this alternate calculation
-     *  may need to be adjusted for different saturation types.
+     *  A signal at full scale then keeps its level, and quieter ones get louder.
      */
     template <typename SaturationType, typename FloatType>
     auto compensationGain (FloatType inputGain)
@@ -100,7 +103,9 @@ private:
         }
         else if constexpr (std::is_same<SaturationType, hyperbolicTangentTag>::value)
         {
-            // Tolerance determined by eyballing graphs in desmos
+            // Up to this gain, quiet signals keep their level instead, because the output
+            // clipper must not make them louder. Tolerance determined by eyeballing graphs
+            // in desmos.
             constexpr auto tolerance = static_cast<FloatType> (1.02);
             if (inputGain <= tolerance)
             {
@@ -127,8 +132,6 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturatedAmount {1.0f};
 
     juce::AudioBuffer<float> xState;
-    // I guess we're assuming first order ADAA, stereo here.
-    std::array<float, 2> antiderivState;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Saturation)
 };

@@ -16,14 +16,20 @@ inline void prepareProcessor (ValentineAudioProcessor& processor,
     processor.prepareToPlay (sampleRate, samplesPerBlock);
 }
 
+inline juce::RangedAudioParameter& findParameter (ValentineAudioProcessor& processor,
+                                                  VParameter parameterToFind)
+{
+    const auto parameterID = tote_bag::valentine::parameterID (parameterToFind);
+    return *processor.treeState.getParameter (parameterID);
+}
+
 inline void setParameter (ValentineAudioProcessor& processor,
                           VParameter parameterToSet,
                           float value)
 {
-    const auto parameterID = tote_bag::valentine::parameterID (parameterToSet);
-    auto* parameter = processor.treeState.getParameter (parameterID);
-    const auto normalizedValue = parameter->convertTo0to1 (value);
-    parameter->setValueNotifyingHost (normalizedValue);
+    auto& parameter = findParameter (processor, parameterToSet);
+    const auto normalizedValue = parameter.convertTo0to1 (value);
+    parameter.setValueNotifyingHost (normalizedValue);
 }
 
 inline juce::AudioBuffer<float> makeConstantSignal (float level, double seconds)
@@ -63,12 +69,11 @@ inline juce::AudioBuffer<float> makeSineSignal (double frequency,
     return signal;
 }
 
-inline void processInBlocks (ValentineAudioProcessor& processor,
-                             juce::AudioBuffer<float>& signal,
-                             int samplesPerBlock = testSamplesPerBlock)
+template <typename Function>
+void forEachBlock (juce::AudioBuffer<float>& signal,
+                   int samplesPerBlock,
+                   Function&& processBlock)
 {
-    juce::MidiBuffer midiMessages;
-
     for (int blockStart = 0; blockStart < signal.getNumSamples();
          blockStart += samplesPerBlock)
     {
@@ -78,8 +83,19 @@ inline void processInBlocks (ValentineAudioProcessor& processor,
                                         signal.getNumChannels(),
                                         blockStart,
                                         blockLength);
-        processor.processBlock (block, midiMessages);
+        processBlock (block);
     }
+}
+
+inline void processInBlocks (ValentineAudioProcessor& processor,
+                             juce::AudioBuffer<float>& signal,
+                             int samplesPerBlock = testSamplesPerBlock)
+{
+    juce::MidiBuffer midiMessages;
+
+    forEachBlock (signal, samplesPerBlock, [&] (auto& block) {
+        processor.processBlock (block, midiMessages);
+    });
 }
 
 /** Returns the last sample of the first channel. */

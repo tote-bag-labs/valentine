@@ -250,7 +250,7 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     ffCompressor->setMaximumSamplesPerBlock (maximumChunkLength * oversampleMultiplier);
     ffCompressor->setOversampleMultiplier (oversampleMultiplier);
 
-    oversampler->initProcessing (static_cast<size_t> (maximumChunkLength));
+    oversampler->prepare (getTotalNumOutputChannels(), maximumChunkLength);
 
     saturator->reset (sampleRate * oversampleMultiplier);
     boundedSaturator->reset (sampleRate * oversampleMultiplier);
@@ -273,7 +273,10 @@ void ValentineAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 void ValentineAudioProcessor::reset()
 {
     resetProcessedSignal();
-    cleanDelayLine.reset();
+    for (auto& history : cleanHistories)
+    {
+        history.reset();
+    }
 }
 
 void ValentineAudioProcessor::resetProcessedSignal()
@@ -283,7 +286,10 @@ void ValentineAudioProcessor::resetProcessedSignal()
     ffCompressor->reset();
     saturator->clearBuffers();
     boundedSaturator->clearBuffers();
-    processedDelayLine.reset();
+    for (auto& delay : processedDelays)
+    {
+        delay.reset();
+    }
 }
 
 void ValentineAudioProcessor::releaseResources()
@@ -426,9 +432,7 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
 
     // Upsample then do non-linear processing
     juce::dsp::AudioBlock<float> processBlock (processedChunk);
-    juce::dsp::AudioBlock<float> highSampleRateBlock =
-        oversampler->processSamplesUp (processBlock)
-            .getSubsetChannelBlock (0, processBlock.getNumChannels());
+    auto highSampleRateBlock = oversampler->processSamplesUp (processBlock);
 
     ffCompressor->process (highSampleRateBlock);
 
@@ -442,18 +446,11 @@ void ValentineAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
     // Delay processed signal to produce an integral delay amount. At the oversampled rate,
     // the audible range is low enough for the interpolation to leave its level alone.
     const auto blockLength = static_cast<int> (highSampleRateBlock.getNumSamples());
-    for (int channel = 0; channel < totalNumOutputChannels; ++channel)
+    for (size_t channel = 0; channel < highSampleRateBlock.getNumChannels(); ++channel)
     {
-        for (int sample = 0; sample < blockLength; ++sample)
-        {
-            const auto x = highSampleRateBlock.getSample (channel, sample);
-            processedDelayLine.pushSample (channel, x);
-
-            const auto delay =
-                processedDelayTime[static_cast<size_t> (channel)].getNextValue();
-            const auto y = processedDelayLine.popSample (channel, delay);
-            highSampleRateBlock.setSample (channel, sample, y);
-        }
+        processedDelays[channel].process (highSampleRateBlock.getChannelPointer (channel),
+                                          blockLength,
+                                          processedDelayTime[channel]);
     }
 
     oversampler->processSamplesDown (processBlock);
@@ -524,14 +521,10 @@ void ValentineAudioProcessor::prepareInputBuffer (juce::AudioBuffer<float>& buff
     const auto numSamples = buffer.getNumSamples();
     for (int channel = 0; channel < numOutputChannels; ++channel)
     {
-        for (int sample = 0; sample < numSamples; ++sample)
-        {
-            const auto x = buffer.getSample (channel, sample);
-            cleanDelayLine.pushSample (channel, x);
-
-            const auto y = cleanDelayLine.popSample (channel, cleanBufferDelay);
-            buffer.setSample (channel, sample, y);
-        }
+        auto* samples = buffer.getWritePointer (channel);
+        auto& history = cleanHistories[static_cast<size_t> (channel)];
+        const auto* block = history.addBlock (samples, numSamples);
+        std::copy_n (block - cleanBufferDelay, numSamples, samples);
     }
 }
 
@@ -675,10 +668,7 @@ void ValentineAudioProcessor::initializeDSP()
     boundedSaturator = std::make_unique<Saturation> (Saturation::Type::hyperbolicTangent);
     boundedSaturator->setParams (detail::kNeg6dbGain);
 
-    oversampler =
-        std::make_unique<Oversampling> (2,
-                                        detail::kOversampleFactor,
-                                        Oversampling::filterHalfBandFIREquiripple);
+    oversampler = std::make_unique<tote_bag::Oversampler> (detail::kOversampleFactor);
     simpleZOH = std::make_unique<SimpleZOH>();
     bitCrush = std::make_unique<Bitcrusher>();
 }
@@ -713,19 +703,21 @@ void ValentineAudioProcessor::updateLatencyCompensation (bool init)
         // to maintain it
         setLatencySamples (cleanBufferDelay);
 
-        juce::dsp::ProcessSpec delaySpec {getSampleRate(),
-                                          static_cast<juce::uint32> (getBlockSize()),
-                                          static_cast<juce::uint32> (numOutputChannels)};
-
         // The ramp of processedDelayTime can overshoot by a rounding error
         const auto maximumProcessBufferDelay =
             (cleanBufferDelay - overSamplingLatency) * oversamplingFactor;
-        processedDelayLine.setMaximumDelayInSamples (
-            static_cast<int> (maximumProcessBufferDelay) + 1);
-        processedDelayLine.prepare (delaySpec);
+        const auto maximumBlockLength =
+            processBuffer.getNumSamples() * oversampler->getOversamplingFactor();
+        for (auto& delay : processedDelays)
+        {
+            delay.prepare (static_cast<int> (maximumProcessBufferDelay) + 1,
+                           maximumBlockLength);
+        }
 
-        cleanDelayLine.setMaximumDelayInSamples (cleanBufferDelay);
-        cleanDelayLine.prepare (delaySpec);
+        for (auto& history : cleanHistories)
+        {
+            history.prepare (cleanBufferDelay, processBuffer.getNumSamples());
+        }
     }
 
     const auto currentSaturatorLatency = isSaturateOn ? maximumSaturatorLatency : 0.0f;

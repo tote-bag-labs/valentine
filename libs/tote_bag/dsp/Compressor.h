@@ -44,6 +44,11 @@ public:
     void setOversampleMultiplier (const int o);
 
 private:
+    /** Turns levels into gains, both in decibels. */
+    void calculateGains (float* levels, size_t numSamples);
+    void calculateMovingGains (float* levels, size_t numSamples);
+    void calculateSettledGains (float* levels, size_t numSamples);
+
     tote_bag::GainReductionMeterSource* meterSource {nullptr};
 
     static constexpr double kGainCurveRampSeconds = 0.05;

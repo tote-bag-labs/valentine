@@ -1,4 +1,5 @@
 #include "ProcessorTestHelpers.h"
+#include "SoundComparison.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -304,7 +305,11 @@ TEST_CASE ("The output recovers from a bad input sample", "[processor]")
 
 TEST_CASE ("A reset silences the audio that was playing", "[processor]")
 {
+    const auto mix = GENERATE (0.0f, 100.0f);
+    CAPTURE (mix);
+
     ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::dryWet, mix);
     prepareProcessor (processor);
     playLoudSignal (processor);
     processor.reset();
@@ -342,6 +347,14 @@ static double measureDelay (const juce::AudioBuffer<float>& input,
     }
 
     return std::arg (inputComponent / outputComponent) / phaseIncrement;
+}
+
+TEST_CASE ("The plugin reports a latency of 60 samples", "[processor]")
+{
+    ValentineAudioProcessor processor;
+    prepareProcessor (processor);
+
+    REQUIRE (processor.getLatencySamples() == 60);
 }
 
 TEST_CASE ("The wet and the dry signal arrive after the reported latency", "[processor]")
@@ -441,4 +454,22 @@ TEST_CASE ("Every parameter changes the sound during playback", "[processor]")
     const auto unchangedSignal = render (VParameter::crushEnable, crushOn);
 
     REQUIRE (render (parameter, value) != unchangedSignal);
+}
+
+TEST_CASE ("Both channels sound the same if their inputs are the same", "[processor]")
+{
+    constexpr auto halfMix = 50.0f;
+
+    ValentineAudioProcessor processor;
+    setParameter (processor, VParameter::crushEnable, 1.0f);
+    setParameter (processor, VParameter::dryWet, halfMix);
+    prepareProcessor (processor);
+
+    auto output = makeSineSignal (1000.0, 0.5f, 0.5);
+    processInBlocks (processor, output);
+
+    auto* const* channels = output.getArrayOfWritePointers();
+    const juce::AudioBuffer<float> left (channels, 1, output.getNumSamples());
+    const juce::AudioBuffer<float> right (channels + 1, 1, output.getNumSamples());
+    REQUIRE (largestDifference (left, right) < largestInaudibleDifference);
 }

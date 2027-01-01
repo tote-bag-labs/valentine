@@ -8,6 +8,54 @@
   ==============================================================================
 */
 #include "Compressor.h"
+#include "tote_bag/utils/fast_math.hpp"
+
+namespace
+{
+constexpr auto kSilenceInDecibels = -100.0f;
+constexpr auto kDecibelsPerOctave = 6.02059991f;
+constexpr auto kOctavesPerDecibel = 1.0f / kDecibelsPerOctave;
+
+/** Does the same as juce::Decibels::gainToDecibels() for the absolute values of many
+    samples at once. */
+void convertSamplesToDecibels (float* samples, size_t numSamples)
+{
+    constexpr auto smallestLevel = 1.0e-10f;
+
+    for (size_t index = 0; index < numSamples; ++index)
+    {
+        const auto level = std::max (smallestLevel, std::abs (samples[index]));
+        const auto decibels = kDecibelsPerOctave * tote_bag::fast_math::log2 (level);
+        samples[index] = std::max (kSilenceInDecibels, decibels);
+    }
+}
+
+/** Does the same as juce::Decibels::decibelsToGain() for many values at once. */
+void convertDecibelsToGains (float* values, size_t numValues)
+{
+    for (size_t index = 0; index < numValues; ++index)
+    {
+        const auto decibels = values[index];
+        const auto gain = tote_bag::fast_math::exp2 (decibels * kOctavesPerDecibel);
+        values[index] = decibels > kSilenceInDecibels ? gain : 0.0f;
+    }
+}
+
+/** Levels and gain are in decibels. */
+float getGainOfCurve (float level, float threshold, float knee, float inverseRatio)
+{
+    const auto overshoot = level - threshold;
+    const auto overshootOfKnee = overshoot + knee / 2.0f;
+
+    const auto gainPerDecibel = inverseRatio - 1.0f;
+    const auto gainInKnee =
+        gainPerDecibel * overshootOfKnee * overshootOfKnee / (2.0f * knee);
+    const auto gainAboveKnee = gainPerDecibel * overshoot;
+
+    const auto gainFromKneeOn = 2.0f * overshoot < knee ? gainInKnee : gainAboveKnee;
+    return 2.0f * overshoot <= -knee ? 0.0f : gainFromKneeOn;
+}
+} // namespace
 
 Compressor::Compressor (bool autoRelease)
     : levelDetector (autoRelease)
@@ -95,34 +143,46 @@ inline float Compressor::calculateGain (float inputSample)
     // Rounding errors can take the ramp below a target of 0.
     auto W = std::max (0.0f, knee.getNextValue());
 
-    auto overshoot = inputSample - T;
-    auto doubleOvershoot = 2.0f * overshoot;
-    auto slope = inverseRatio.getNextValue();
-    auto cvOutput = 0.0f;
+    return getGainOfCurve (inputSample, T, W, inverseRatio.getNextValue());
+}
 
-    if (W > 0.0f)
+void Compressor::calculateGains (float* levels, size_t numSamples)
+{
+    const auto isCurveMoving =
+        threshold.isSmoothing() || knee.isSmoothing() || inverseRatio.isSmoothing();
+    if (isCurveMoving)
     {
-        if (doubleOvershoot < -W)
-        {
-            cvOutput = inputSample;
-        }
-
-        else if (std::abs (doubleOvershoot) <= W)
-        {
-            cvOutput = inputSample
-                       + ((slope - 1.0f) * powf (overshoot + W / 2.0f, 2)) / (2.0f * W);
-        }
-        else
-        {
-            cvOutput = T + overshoot * slope;
-        }
+        calculateMovingGains (levels, numSamples);
     }
     else
     {
-        cvOutput = inputSample > T ? T + overshoot * slope : inputSample;
+        calculateSettledGains (levels, numSamples);
     }
+}
 
-    return -(inputSample - cvOutput);
+void Compressor::calculateMovingGains (float* levels, size_t numSamples)
+{
+    for (size_t index = 0; index < numSamples; ++index)
+    {
+        levels[index] = calculateGain (levels[index]);
+    }
+}
+
+void Compressor::calculateSettledGains (float* levels, size_t numSamples)
+{
+    const auto settledThreshold = threshold.getTargetValue();
+    const auto settledKnee = knee.getTargetValue();
+    const auto settledInverseRatio = inverseRatio.getTargetValue();
+    jassert (settledThreshold < -1.0f);
+    jassert (settledKnee >= 0.0f);
+
+    for (size_t index = 0; index < numSamples; ++index)
+    {
+        levels[index] = getGainOfCurve (levels[index],
+                                        settledThreshold,
+                                        settledKnee,
+                                        settledInverseRatio);
+    }
 }
 
 inline float Compressor::getMakeupGain()
@@ -136,27 +196,19 @@ void Compressor::process (juce::dsp::AudioBlock<float>& inAudio)
     auto numSamples = inAudio.getNumSamples();
     auto numChannels = inAudio.getNumChannels();
 
-    auto smallestGain = tote_bag::GainReductionMeterSource::kNoReduction;
-
-    auto sidechain = analysisSignal.getWritePointer (0);
-    for (size_t sample = 0; sample < numSamples; sample++)
-    {
-        auto controlVoltage =
-            juce::Decibels::gainToDecibels (std::abs (sidechain[sample]));
-        // TODO: level detector methods should be float or templated
-        controlVoltage = static_cast<float> (
-            levelDetector.processSampleDecoupledBranched (controlVoltage));
-
-        controlVoltage = calculateGain (controlVoltage);
-        controlVoltage = juce::Decibels::decibelsToGain (controlVoltage);
-
-        smallestGain = std::min (smallestGain, controlVoltage);
-        sidechain[sample] = controlVoltage;
-    }
+    auto* sidechain = analysisSignal.getWritePointer (0);
+    convertSamplesToDecibels (sidechain, numSamples);
+    levelDetector.processBlockDecoupledBranched (sidechain, numSamples);
+    calculateGains (sidechain, numSamples);
+    convertDecibelsToGains (sidechain, numSamples);
 
     if (meterSource != nullptr)
     {
-        meterSource->measure (smallestGain);
+        const auto smallestGain =
+            juce::FloatVectorOperations::findMinimum (sidechain,
+                                                      static_cast<int> (numSamples));
+        meterSource->measure (
+            std::min (tote_bag::GainReductionMeterSource::kNoReduction, smallestGain));
     }
 
     for (size_t channel = 0; channel < numChannels; channel++)
