@@ -91,7 +91,7 @@ cat > "$WORK_DIR/distribution.xml" << XMLEND
     <readme file="Readme.rtf" />
     ${VST3_PKG_REF}
     ${AU_PKG_REF}
-    <options require-scripts="false" customize="always" />
+    <options require-scripts="false" customize="always" hostArchitectures="arm64,x86_64" />
     <choices-outline>
         ${VST3_CHOICE}
         ${AU_CHOICE}
